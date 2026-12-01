@@ -108,6 +108,7 @@ TOKEN(TWHILE,         "while")
 TOKEN(T_ATOMIC,       "_Atomic")
 TOKEN(T_BITINT,       "_BitInt")
 TOKEN(T_COMPLEX,      "_Complex")
+TOKEN(T_COUNTOF,      "_Countof")
 TOKEN(T_DECIMAL128,   "_Decimal128")
 TOKEN(T_DECIMAL32,    "_Decimal32")
 TOKEN(T_DECIMAL64,    "_Decimal64")
@@ -120,7 +121,6 @@ TOKEN(T__ASM__,       "__asm__")
 TOKEN(T__ATTRIBUTE__, "__attribute__")
 
 /* C5 keywords, available in all files */
-TOKEN(T_ARRAY,        "_Array")
 TOKEN(T_ERASED,       "_Erased")
 TOKEN(T_EXISTS,       "_Exists")
 TOKEN(T_FORALL,       "_Forall")
@@ -151,7 +151,7 @@ TOKEN(T__TIME__,      "__TIME__")
 TOKEN(T_PRAGMAOP,     "_Pragma")
 
 /* keywords in C5 files (see c5keyword in pp.c) */
-TOKEN(C5_ARRAY,       "array")
+TOKEN(C5_COUNTOF,     "countof")
 TOKEN(C5_DEFER,       "defer")
 TOKEN(C5_ERASED,      "erased")
 TOKEN(C5_EXISTS,      "exists")
@@ -166,6 +166,8 @@ TOKEN(C5_CONSTNESS,   "constness")
 TOKEN(C5_MUT,         "mut")
 TOKEN(C5_SIZE,        "size")
 TOKEN(C5_TYPE,        "type")
+TOKEN(C5_COVARIANT,     "covariant")
+TOKEN(C5_CONTRAVARIANT, "contravariant")
 
 /* keyword aliases */
 TOKEN(ALIAS_ALIGNAS,       "_Alignas")

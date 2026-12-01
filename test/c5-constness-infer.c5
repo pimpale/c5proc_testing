@@ -1,7 +1,7 @@
 int printf(const char *, ...);
-forall<constness +C> struct Foo { C int* elem; };
+forall<covariant constness C> struct Foo { C int* elem; };
 forall<type T> struct Eq { int (*eq)(const T* a, const T* b); };
-forall<type -T> struct Show { int (*show)(const T* item); };
+forall<contravariant type T> struct Show { int (*show)(const T* item); };
 
 forall<constness C> int fooeq(const Foo<C>* a, const Foo<C>* b) { return *a->elem == *b->elem; }
 int fooeqc(const Foo<const>* a, const Foo<const>* b) { return *a->elem == *b->elem; }
@@ -30,7 +30,7 @@ int main(void) {
 	int x = 5, y = 5;
 	Foo<mut> m = { &x }, m2 = { &y };
 	Foo<const> c = { &x };
-	array<char, 4> buf = { 'a', 'b', 'c', 0 };
+	char buf[4] = { 'a', 'b', 'c', 0 };
 	char *p = find2(buf, (const char *)buf, 'b');
 	*p = 'z';
 	printf(cn"%d %d %c %lu\n", same(&m, &m2), same(&c, &c), buf[1], len2(buf[...]));

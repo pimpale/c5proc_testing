@@ -1,8 +1,8 @@
 int printf(const char *, ...);
-forall<constness +C> struct Foo { C int* elem; };
-forall<type -T> struct Show { int (*show)(const T* item); };
-forall<type +T> struct Src { T (*get)(void); };
-forall<constness +C> struct Box { C int* p; };
+forall<covariant constness C> struct Foo { C int* elem; };
+forall<contravariant type T> struct Show { int (*show)(const T* item); };
+forall<covariant type T> struct Src { T (*get)(void); };
+forall<covariant constness C> struct Box { C int* p; };
 
 int showc(const Foo<const>* f) { return *f->elem; }
 int showm(const Foo<mut>* f) { return 100 + *f->elem; }

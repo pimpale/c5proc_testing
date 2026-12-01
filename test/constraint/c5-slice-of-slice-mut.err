@@ -1,0 +1,2 @@
+error: value has type 'slice<mut, slice<mut, int>>', but type 'slice<mut, slice<const, int>>' is expected (the types are const variants, but do not convert)
+note: 'slice<mut, slice<mut, int>>' does not convert to 'slice<mut, slice<const, int>>': parameter 'T' of 'slice' is marked 'covariant(C)', so its arguments can only differ when 'C' is const

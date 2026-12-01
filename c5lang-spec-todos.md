@@ -8,7 +8,8 @@ Resolved since the first version of this list (in the spec or by a small edit): 
 priority order, the Paterson rule wording, pointer premises, temporaries not being givens,
 the positional call in the derived-instance desugaring, slice operators, the
 `slice<T>` to `slice<const T>` conversion, slicing a plain pointer without an upper bound,
-the slice member names, the string prefix list, the type of `p"…"` in C-compatible mode,
+the slice member names, C arrays replacing `array<T, N>`, where arrays convert, the array
+ABI, array arguments in inference, the string prefix list, the type of `p"…"` in C-compatible mode,
 destructuring only in blocks, the reason existentials need destructuring, tag hiding,
 parenthesized size arguments, what `c5.h` defines, step 3 only binding unknown parameters,
 and `sizeof` parentheses being required only in C-incompatible mode.
@@ -42,23 +43,36 @@ and `sizeof` parentheses being required only in C-incompatible mode.
 - [ ] **Step 3 — "the call is the whole expression".** Define it. *Implemented:* the
   expression must start with the name of the polymorphic function, and the call's closing
   parenthesis must be followed by `;`, `,`, `)` or `}`.
-- [ ] **Step 2 — C5 arrays.** Say that a C5 array argument unifies as an array (not a
-  pointer) against a parameter of C5 array type. *Implemented:* yes.
 
 ## Arrays, slices, strings
 
-- [ ] **C5 Arrays — where they decay.** List the contexts. *Implemented:* a C5 array is
-  used as a whole when assigned, passed to a parameter of array type, returned, used to
-  initialize an array or an `auto` variable, or under `sizeof`/`typeof`; everywhere else
-  it decays to a pointer to its first element.
-- [ ] **C5 Arrays — ABI.** State that an `array<T, N>` is passed and returned like a struct
-  containing it.
+- [ ] **Arrays — assignment and initialization.** The spec no longer says that `x = y`
+  copies an array. *Implemented:* it does, in both modes, as does `int a[3] = b;`. In a
+  brace-enclosed list an array initializes an array member as a whole, except in a `.c`
+  file when the first element is a pointer or `bool`, where it is still a pointer as in C.
+- [ ] **Arrays — comma and conditional in C5 files.** The spec lists them as places that
+  decay in C-compatible mode. *Implemented:* in a `.c5` file the result is the array
+  (so `auto v = c ? x : y;` copies, and `sizeof` gives the array size).
+- [ ] **Arrays — parameters of unknown length.** *Implemented:* `void f(int a[])`, and so
+  `char *argv[]`, is an error in a `.c5` file, since it cannot be passed by value. A
+  `va_list` parameter is still adjusted to a pointer.
+- [ ] **Arrays — returning.** *Implemented:* a function returning an array can only be
+  declared in a `.c5`/`.h5` file (for example with `typeof(int[3]) f(void)`), but can be
+  called from either mode.
+- [ ] **Slices — where a pointer is required.** *Implemented:* assignment, arguments,
+  return, initialization, `[]`, `+`, `-`, unary `*`, `->`, and casts to a pointer type.
+- [ ] **Slices — from arrays.** *Implemented:* only an lvalue array of known length
+  converts. A string literal is one, and its elements are not const, so
+  `slice<mut, unsigned char> s = "text";` is accepted.
 - [ ] **Slicing — details.** Say that bounds are not checked, and that slicing a `const T*`
   gives `slice<const, T>`.
 - [ ] **String Literals — remaining type questions.** State that an empty string is a
   zero-length array, whether elements are `const` (*implemented:* not const, as in C), and
-  that `L`/`u`/`U` literals in C5 files are also unterminated C5 arrays. Say that adjacent
-  literals must agree on both the terminator and encoding prefix where they specify them.
+  that adjacent literals must agree on both the terminator and encoding prefix where they
+  specify them. *Implemented:* in a `.c5` file a string literal longer than the array it
+  initializes is an error; in a `.c` file it is truncated as before.
+- [ ] **`countof`.** *Implemented:* arrays only (not slices), as `_Countof` in every file
+  and `countof` in `.c5` files, where it requires parentheses like `sizeof`.
 
 ## Constness and variance
 
@@ -77,6 +91,16 @@ and `sizeof` parentheses being required only in C-incompatible mode.
   parameter, as in `Vec<const int>`, is an error.
 - [ ] **Mono instances.** *Implemented:* const variants of a type argument share one
   instance, so `f<Foo<mut>>` and `f<Foo<const>>` are the same function.
+- [ ] **Unfinished sentence.** The bullet "If the parameter is declared covariant(G) or
+  contravariant(G) ..." in the position rules stops mid-word.
+- [ ] **`covariant(C)` — which instance's `C`.** When `C` itself changes in the same
+  conversion, say whose `C` must be const. *Implemented:* the result's, or the source's if
+  `C` is contravariant, so `Vec2<mut, Foo<mut>>` converts to `Vec2<const, Foo<const>>`.
+- [ ] **`covariant(C)` — other forms.** *Implemented:* `contravariant(C)` and a list,
+  `covariant(C, D)` (all must be const), are accepted. A constness parameter may be used
+  where the position depends on itself, including under its own pointer (`C Foo<C>* p`).
+  A pointer qualified with two constness parameters is treated as a pointer to mut.
+- [ ] **Old markers.** *Implemented:* `+` and `-` are no longer accepted.
 - [ ] **Given specificity.** A `forall<constness C>` given and a given for one constness
   are not ordered by either tie-break. *Implemented:* ambiguous if both match.
 
@@ -122,10 +146,12 @@ and `sizeof` parentheses being required only in C-incompatible mode.
   function itself is comdat, so two translation units see different objects. Either
   specify that or require them to be merged too. The same question applies to instances
   of `static` mono declarations (*implemented:* local to each translation unit).
-- [ ] **Canonical names.** Give the spelling of named structs (*implemented:* the tag
-  alone, without `struct`), of enums (*implemented:* the underlying integer type), and of
-  `array<T, N>` and `slice<T>`.
-- [ ] **Bans.** Say the bans are syntactic and per file: a C array type that comes from a
-  `.h` header can still be used from a `.c5` file.
+- [ ] **Canonical names.** Give the spelling of named structs, unions and enums
+  (*implemented:* the tag alone), and of unnamed enums (*implemented:* `enum {A, B}`,
+  names only). "No spaces elsewhere" cannot be literal: `unsigned long` and the space
+  between a member's type and name are kept.
+- [ ] **Inference — arrays for a type parameter.** *Implemented:* an array argument for a
+  parameter of type `T` binds `T` to the array type in both modes, so `size("hey")` is
+  `size<unsigned char[3]>`.
 - [ ] **Toolchain note.** The Linking section depends on a QBE with `comdat` support (the
   `qbe-comdat` fork). Worth a sentence somewhere, since stock QBE 1.3 rejects the output.

@@ -6,7 +6,7 @@ struct Allocator {
 };
 
 struct Bump {
-	array<char, 64> buf;
+	char buf[64];
 	unsigned long used;
 };
 

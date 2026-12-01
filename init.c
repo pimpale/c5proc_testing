@@ -462,6 +462,7 @@ parseinit(struct scope *s, struct type *t)
 	struct bitfield bits;
 	struct init *new;
 	struct location loc;
+	bool c5;
 
 	p.cur = NULL;
 	p.sub = p.obj;
@@ -510,6 +511,7 @@ parseinit(struct scope *s, struct type *t)
 		if (!p.cur)
 			exprexpect(t);
 		loc = tok.loc;
+		c5 = tok.c5;
 		expr = assignexpr(s);
 		/*
 		The outermost aggregate that a struct or union value was
@@ -524,10 +526,18 @@ parseinit(struct scope *s, struct type *t)
 				want = t;
 			switch (t->kind) {
 			case TYPEARRAY:
-				/* a C5 array can be initialized with another */
-				if (t->u.array.byvalue && exprunarray(expr) && expr->base->kind != EXPRSTRING && typecompatible(expr->base->type, t)) {
-					expr = expr->base;
-					goto add;
+				/*
+				An array can be initialized with another. In C
+				files, an array in a brace-enclosed list is still
+				a pointer if that can initialize the first element.
+				*/
+				if (exprunarray(expr) && expr->base->kind != EXPRSTRING && arraycopies(t, expr->base->type)) {
+					for (base = t; base->kind == TYPEARRAY; base = base->base)
+						;
+					if (c5 || !p.cur || base->kind != TYPEPOINTER && base->kind != TYPEBOOL) {
+						expr = expr->base;
+						goto add;
+					}
 				}
 				if (!expr->decayed || expr->base->kind != EXPRSTRING || !(t->base->prop & PROPINT))
 					break;
@@ -535,15 +545,15 @@ parseinit(struct scope *s, struct type *t)
 				expr = expr->base;
 				if (!(base->prop & PROPCHAR && expr->type->base->prop & PROPCHAR) && !typecompatible(base, expr->type->base))
 					error(&tok.loc, "cannot initialize array with string literal of different width");
-				if (t->u.array.byvalue && expr->type->size > t->size)
+				if (c5 && !t->incomplete && expr->type->size > t->size)
 					error(&tok.loc, "string literal is too long for array");
 				if (t->incomplete)
 					t->size = expr->type->size;
 				goto add;
 			case TYPESTRUCT:
 			case TYPEUNION:
-				/* a const variant of t initializes it as a whole, if it converts */
-				if (typeisslice(t) && typeisslice(expr->type) || !typecompatible(expr->type, t) && typeconstvariant(expr->type, t))
+				/* a const variant of t initializes it as a whole, if it converts, and an array initializes a slice */
+				if (typeisslice(t) && (typeisslice(expr->type) || exprunarray(expr)) || !typecompatible(expr->type, t) && typeconstvariant(expr->type, t))
 					expr = exprassign(expr, t);
 				if (typecompatible(expr->type, t)) {
 					if (typeisslice(t) && expr->kind == EXPRCOMPOUND && !p.dep) {

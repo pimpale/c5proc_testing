@@ -1,4 +1,4 @@
-error: value has type 'unsigned char*', but type 'int' is expected (assignment to arithmetic type must be from arithmetic type)
+error: value has type 'unsigned char[3]', but type 'int' is expected (assignment to arithmetic type must be from arithmetic type)
 error: value has type 'const int*', but type 'int*' is expected (assignment to pointer discards qualifiers)
 error: argument 1 of call to 'g' has type 'B*', but parameter 'a' has type 'A*' (base types of pointer assignment must be compatible or void)
 error: argument 2 of call to 'g' has type 'int', but parameter 'name' has type 'const char*' (assignment to pointer must be from pointer or null pointer constant)

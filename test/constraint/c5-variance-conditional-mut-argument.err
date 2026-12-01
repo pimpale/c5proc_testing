@@ -1,0 +1,1 @@
+error: parameter 'C' of 'B' is declared 'covariant', but member 'v' uses it in an invariant position

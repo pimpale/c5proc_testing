@@ -68,7 +68,7 @@ main(int argc, char *argv[])
 			if (!decl(&filescope, NULL, NULL)) {
 				if (tok.kind == TSEMICOLON)
 					error(&tok.loc, "unexpected ';' at top-level");
-				error(&tok.loc, "expected declaration or function definition");
+				typeexpected(&filescope, "expected declaration or function definition");
 			}
 		}
 		/* instances are only checked once the code they are made from is valid */

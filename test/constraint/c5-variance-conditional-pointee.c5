@@ -1,0 +1,1 @@
+forall<covariant constness C, covariant type T> struct Y { C T* d; };

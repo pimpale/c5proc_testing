@@ -206,50 +206,82 @@ tagtype(struct scope *s, const char *name)
 	return NULL;
 }
 
-/* parse the argument list of an array<T, N> or slice<C, T> type */
-static struct type *
-builtingeneric(struct scope *s, enum tokenkind kind)
+/*
+Report that a type was expected at the current token. If it is an
+identifier, it was most likely meant as the name of a type, so say what
+it is instead of `msg`.
+*/
+void
+typeexpected(struct scope *s, const char *msg)
 {
-	struct type *t, *elem;
+	const char *name, *what;
+	struct mapkey k;
+	struct type *t;
+	struct scope *sc;
+	struct decl *d;
+
+	if (tok.kind < TIDENT)
+		error(&tok.loc, "%s", msg);
+	name = tokenstr(tok.kind);
+	d = scopegetdecl(s, name, true);
+	if (d) {
+		switch (d->kind) {
+		case DECLTYPE:
+			/* a type name that cannot be used here, which `msg` explains */
+			error(&tok.loc, "%s", msg);
+		case DECLFUNC:
+			what = "a function";
+			break;
+		case DECLCONST:
+			if (!d->gen)
+				what = "an enumerator";
+			else if (d->gen->params[d->u.enumconst].kind == GENCONSTNESS)
+				what = "a constness parameter";
+			else
+				what = "a size parameter";
+			break;
+		case DECLBUILTIN:
+			what = "a builtin";
+			break;
+		default:
+			what = "a variable";
+			break;
+		}
+		error(&tok.loc, "identifier '%s' refers to %s, not a type", name, what);
+	}
+	/* in C files, a tag is not a type name by itself */
+	mapkey(&k, name, strlen(name));
+	for (sc = s; sc; sc = sc->parent) {
+		t = sc->tags.len ? mapget(&sc->tags, &k, NULL) : NULL;
+		if (t)
+			error(&tok.loc, "unknown type name '%s'; did you mean '%s %s'?", name, t->kind == TYPESTRUCT ? "struct" : t->kind == TYPEUNION ? "union" : "enum", name);
+	}
+	error(&tok.loc, "unknown type name '%s'", name);
+}
+
+/* parse the argument list of a slice<C, T> type */
+static struct type *
+slicetype(struct scope *s)
+{
+	struct type *elem;
 	enum typequal q, sq;
-	struct expr *e;
 
 	next();
-	expect(TLESS, kind == T_ARRAY ? "after 'array'" : "after 'slice'");
+	expect(TLESS, "after 'slice'");
 	sq = QUALNONE;
-	if (kind == T_SLICE) {
-		if (!genconstarg(s, &sq))
-			error(&tok.loc, "expected 'const', 'mut', or constness parameter as the first argument of 'slice'");
-		expect(TCOMMA, "after slice constness");
-	}
+	if (!genconstarg(s, &sq))
+		error(&tok.loc, "expected 'const', 'mut', or constness parameter as the first argument of 'slice'");
+	expect(TCOMMA, "after slice constness");
 	q = QUALNONE;
 	elem = typename(s, &q, NULL);
 	if (!elem)
-		error(&tok.loc, "expected element type");
-	if (kind == T_SLICE) {
-		closeangle();
-		if (elem->kind == TYPEFUNC)
-			error(&tok.loc, "slice element has function type");
-		if (q & QUALCONSTANT)
-			error(&tok.loc, "slice element type cannot be const-qualified; constness is the first argument of 'slice'");
-		return mkslicetype(elem, q | sq);
-	}
-	expect(TCOMMA, "after array element type");
-	allowerasedsize = true;
-	e = sizeargexpr(s);
-	allowerasedsize = false;
+		typeexpected(s, "expected element type");
 	closeangle();
-	if (elem->incomplete)
-		error(&tok.loc, "array element has incomplete type");
 	if (elem->kind == TYPEFUNC)
-		error(&tok.loc, "array element has function type");
-	t = mkarraytype(elem, q, 0);
-	t->prop |= elem->prop & PROPVM;
-	t->u.array.byvalue = true;
-	t->u.array.length = e;
-	t->incomplete = false;
-	arrayfinish(t);
-	return t;
+		error(&tok.loc, "slice element has function type");
+	if (q & QUALCONSTANT)
+		error(&tok.loc, "slice element type cannot be const-qualified; constness is the first argument of 'slice'");
+	return mkslicetype(elem, q | sq);
 }
 
 static struct type *
@@ -261,6 +293,7 @@ mktagtype(enum typekind kind, char *tag, struct type *et)
 		t = mktype(kind, PROPSCALAR|PROPARITH|PROPREAL|PROPINT);
 		t->base = et;
 		t->u.arith.isfixed = et != NULL;
+		t->u.arith.tag = tag;
 	} else {
 		t = mktype(kind, 0);
 		t->u.structunion.tag = tag;
@@ -702,11 +735,10 @@ declspecs(struct scope *s, enum storageclass *sc, enum funcspec *fs, int *align)
 			gnuattr(NULL, 0);
 			break;
 
-		case T_ARRAY:
 		case T_SLICE:
 			if (t || ts)
 				goto done;
-			t = builtingeneric(s, op);
+			t = slicetype(s);
 			++ntypes;
 			break;
 
@@ -794,7 +826,7 @@ done:
 	if (!t && sc && *sc & SCAUTO)
 		t = &typeauto;
 	if (!t && (tq || sc && *sc || fs && *fs))
-		error(&tok.loc, "declaration has no type specifier");
+		typeexpected(s, "declaration has no type specifier");
 	/*
 	TODO: consider delaying attribute parsing to declarator(),
 	so we can tell the difference between the start of an
@@ -829,7 +861,7 @@ istypestart(struct scope *s)
 	case TVOID: case TCHAR: case TSHORT: case TINT: case TLONG: case TFLOAT: case TDOUBLE:
 	case TSIGNED: case TUNSIGNED: case T_BITINT: case TBOOL: case T_COMPLEX: case T_ATOMIC:
 	case TSTRUCT: case TUNION: case TENUM: case TTYPEOF: case TTYPEOF_UNQUAL:
-	case TCONST: case TVOLATILE: case TRESTRICT: case T_ARRAY: case T_SLICE:
+	case TCONST: case TVOLATILE: case TRESTRICT: case T_SLICE:
 		return true;
 	}
 	if (tok.kind < TIDENT)
@@ -949,13 +981,14 @@ declaratortypes(struct scope *s, struct list *result, char **name, int *align, s
 		case TLBRACK:  /* array declarator */
 			if (allowedattr != -1 && attr(&a, allowedattr))
 				goto attr;
-			if (tok.c5)
-				error(&tok.loc, "C arrays are not allowed in C5 files; use array<T, N>");
-			next();
 			t = mkarraytype(NULL, QUALNONE, 0);
+			t->u.array.c5 = tok.c5;
+			next();
 			while (consume(TSTATIC) || typequal(s, &t->u.array.ptrqual))
 				;
 			if (tok.kind == TMUL && peek(TRBRACK)) {
+				if (t->u.array.c5)
+					error(&tok.loc, "variable length arrays are not allowed in C5 files");
 				t->prop |= PROPVM;
 				t->incomplete = false;
 			} else if (!consume(TRBRACK)) {
@@ -1011,7 +1044,7 @@ arrayfinish(struct type *t)
 		t->u.array.length = e;
 		if (exprhasparamkind(e, false))
 			t->incomplete = true;
-	} else if (e->kind == EXPRCONST && (base->size || t->u.array.byvalue)) {
+	} else if (e->kind == EXPRCONST && (base->size || !(base->prop & PROPVM))) {
 		if (e->type->u.arith.issigned && e->u.constant.u >> 63)
 			error(&tok.loc, "array length must be non-negative");
 		if (base->size && e->u.constant.u > ULLONG_MAX / base->size)
@@ -1019,8 +1052,8 @@ arrayfinish(struct type *t)
 		t->size = base->size * e->u.constant.u;
 		t->u.array.length = e;
 	} else {
-		if (t->u.array.byvalue)
-			error(&tok.loc, "array length must be an integer constant expression");
+		if (t->u.array.c5 && e->kind != EXPRCONST)
+			error(&tok.loc, "variable length arrays are not allowed in C5 files");
 		t->prop |= PROPVM;
 		t->u.array.length = e;
 		t->u.array.size = NULL;
@@ -1048,8 +1081,13 @@ declarator(struct scope *s, struct qualtype base, char **name, int *align, struc
 		case TYPEFUNC:
 			if (base.type->kind == TYPEFUNC)
 				error(&tok.loc, "function declarator specifies function return type");
-			if (base.type->kind == TYPEARRAY && !base.type->u.array.byvalue)
-				error(&tok.loc, "function declarator specifies array return type");
+			/* in C5 files, a function can return an array by value */
+			if (base.type->kind == TYPEARRAY) {
+				if (!tok.c5)
+					error(&tok.loc, "function declarator specifies array return type");
+				if (base.type->incomplete || base.type->prop & PROPVM)
+					error(&tok.loc, "function returns an array of unknown or variable length");
+			}
 			break;
 		case TYPEARRAY:
 			if (base.type->incomplete)
@@ -1081,17 +1119,25 @@ parameter(struct scope *s)
 	char *name;
 	struct qualtype t;
 	enum storageclass sc;
-	bool implicit;
+	bool implicit, c5;
 
 	attr(NULL, 0);
+	c5 = tok.c5;
 	implicit = consume(T_IMPLICIT);
 	t = declspecs(s, &sc, NULL, NULL);
 	if (!t.type)
-		error(&tok.loc, "no type in parameter declaration");
+		typeexpected(s, "no type in parameter declaration");
 	if (sc && sc != SCREGISTER)
 		error(&tok.loc, "parameter declaration has invalid storage-class specifier");
 	t = declarator(s, t, &name, NULL, NULL, true);
-	t.type = typeadjust(t.type, &t.qual);
+	t.type = typeadjust(t.type, &t.qual, c5);
+	if (t.type->kind == TYPEARRAY) {
+		/* passed by value */
+		if (t.type->incomplete && !(t.type->prop & PROPDEPLEN))
+			error(&tok.loc, "parameter%s%s%s is an array of unknown length, which cannot be passed by value; use a pointer or a slice", name ? " '" : "", name ? name : "", name ? "'" : "");
+		if (t.type->prop & PROPVM)
+			error(&tok.loc, "parameter%s%s%s is a variable length array, which cannot be passed by value", name ? " '" : "", name ? name : "", name ? "'" : "");
+	}
 	d = mkdecl(name, DECLOBJECT, t.type, t.qual, LINKNONE);
 	d->u.obj.storage = SDAUTO;
 	d->implicit = implicit;
@@ -1276,7 +1322,7 @@ structdecl(struct scope *s, struct structbuilder *b)
 	attr(NULL, 0);
 	base = declspecs(s, NULL, NULL, &align);
 	if (!base.type)
-		error(&tok.loc, "no type in struct member declaration");
+		typeexpected(s, "no type in struct member declaration");
 	if (tok.kind == TSEMICOLON) {
 		if ((base.type->kind != TYPESTRUCT && base.type->kind != TYPEUNION) || base.type->u.structunion.tag)
 			error(&tok.loc, "struct declaration must declare at least one member");
@@ -1382,17 +1428,18 @@ static struct init *
 inferinit(struct scope *s, struct type **t)
 {
 	struct expr *e;
-	bool braced;
+	bool braced, c5;
 
+	c5 = tok.c5;
 	braced = consume(TLBRACE);
 	e = assignexpr(s);
 	if (braced) {
 		consume(TCOMMA);
 		expect(TRBRACE, "after initializer");
 	}
-	/* a C5 array is copied */
-	if (e->decayed && e->base->type->kind == TYPEARRAY && e->base->type->u.array.byvalue)
-		e = e->base;
+	/* in C5 files, an array is copied; in C files, the variable is a pointer to it, as in C23 */
+	if (c5 && exprunarray(e))
+		e = exprunarray(e);
 	*t = e->type;
 	if (*t == &typevoid)
 		error(&tok.loc, "cannot infer type from expression with type 'void'");
@@ -1430,10 +1477,16 @@ defined, and statements initializing automatic objects are added to
 static void
 paramlist(struct scope *s, struct generic *g, const char *clause, int nconst)
 {
-	struct array params = {0};
+	struct array params = {0}, conds = {0};
 	struct genparam *p;
 	struct decl *d;
 	size_t i, j;
+	/* a name in the parentheses of a variance marker, and the parameter it is on */
+	struct cond {
+		char *name;
+		size_t param;
+		struct location loc;
+	} *c;
 
 	/* the first `nconst` constness parameters belong to an earlier clause of the declaration */
 	expect(TLESS, clause);
@@ -1441,6 +1494,20 @@ paramlist(struct scope *s, struct generic *g, const char *clause, int nconst)
 		p = arrayadd(&params, sizeof(*p));
 		p->bit = QUALNONE;
 		p->variance = 0;
+		p->cond = QUALNONE;
+		if (tok.kind == C5_COVARIANT || tok.kind == C5_CONTRAVARIANT) {
+			p->variance = tok.kind == C5_COVARIANT ? 1 : -1;
+			next();
+			if (consume(TLPAREN)) {
+				do {
+					c = arrayadd(&conds, sizeof(*c));
+					c->loc = tok.loc;
+					c->param = params.len / sizeof(*p) - 1;
+					c->name = expect(TIDENT, "for the constness parameter a variance marker depends on");
+				} while (consume(TCOMMA));
+				expect(TRPAREN, "after the constness parameters a variance marker depends on");
+			}
+		}
 		switch (tok.kind) {
 		case C5_TYPE:      p->kind = GENTYPE;      break;
 		case C5_SIZE:      p->kind = GENSIZE;      break;
@@ -1453,19 +1520,28 @@ paramlist(struct scope *s, struct generic *g, const char *clause, int nconst)
 		default:
 			error(&tok.loc, "expected 'type', 'size', or 'constness' in parameter list");
 		}
+		if (p->kind == GENSIZE && p->variance)
+			error(&tok.loc, "size parameter cannot be marked '%s'", p->variance > 0 ? "covariant" : "contravariant");
 		next();
-		if (tok.kind == TADD || tok.kind == TSUB) {
-			if (p->kind == GENSIZE)
-				error(&tok.loc, "size parameter cannot be marked '%s'", tokenstr(tok.kind));
-			p->variance = tok.kind == TADD ? 1 : -1;
-			next();
-		}
 		p->name = expect(TIDENT, "after parameter kind");
 		p->type = NULL;
 	} while (consume(TCOMMA));
 	closeangle();
 	g->nparam = params.len / sizeof(*p);
 	g->params = params.val;
+	arrayforeach(&conds, c) {
+		p = &g->params[c->param];
+		for (j = 0; j < g->nparam; ++j) {
+			if (g->params[j].kind == GENCONSTNESS && strcmp(g->params[j].name, c->name) == 0)
+				break;
+		}
+		if (j == g->nparam)
+			error(&c->loc, "'%s' is not a constness parameter of this declaration, so the variance of '%s' cannot depend on it", c->name, p->name);
+		if (j == c->param)
+			error(&c->loc, "the variance of '%s' cannot depend on itself", p->name);
+		p->cond |= g->params[j].bit;
+	}
+	free(conds.val);
 	for (i = 0; i < g->nparam; ++i) {
 		p = &g->params[i];
 		for (j = 0; j < i; ++j) {
@@ -1522,7 +1598,7 @@ genparams(struct scope *s, struct generic **exists)
 			if (ex->params[i].kind == GENSIZE)
 				error(&tok.loc, "exists parameters must be type or constness parameters");
 			if (ex->params[i].variance)
-				error(&tok.loc, "exists parameter '%s' cannot be marked '%c'", ex->params[i].name, ex->params[i].variance > 0 ? '+' : '-');
+				error(&tok.loc, "exists parameter '%s' cannot be marked '%s'", ex->params[i].name, genvariancename(ex, i));
 		}
 	} else if (!g) {
 		error(&tok.loc, "expected 'forall' or 'exists' after 'mono' or 'erased'");
@@ -1600,7 +1676,7 @@ patternbinding(struct scope *s)
 	}
 	t = declspecs(s, NULL, NULL, NULL);
 	if (!t.type)
-		error(&tok.loc, "expected type or 'auto' in pattern");
+		typeexpected(s, "expected type or 'auto' in pattern");
 	t = declarator(s, t, &name, NULL, NULL, true);
 	return mkdecl(name, DECLALIAS, t.type, t.qual, LINKNONE);
 }
@@ -1741,7 +1817,7 @@ decl(struct scope *s, struct funcctx *fc, struct stmt ***end)
 		if (gen && (kind != DECLTYPE || !gen->pattern)) {
 			for (i = 0; i < gen->nparam; ++i) {
 				if (gen->params[i].variance)
-					error(&tok.loc, "parameter '%s' of '%s' cannot be marked '%c': only parameters of a struct or union can be", gen->params[i].name, name, gen->params[i].variance > 0 ? '+' : '-');
+					error(&tok.loc, "parameter '%s' of '%s' cannot be marked '%s': only parameters of a struct or union can be", gen->params[i].name, name, genvariancename(gen, i));
 			}
 		}
 		prior = scopegetdecl(s, name, false);

@@ -1,0 +1,42 @@
+typedef unsigned long size_t;
+forall<covariant     constness C> struct Foo { C int* elem; };
+forall<contravariant constness C> struct Bar  { int (*func)(C int* param); };
+forall<covariant     type T> struct View { const T* data; size_t len; };
+forall<contravariant type T> struct Show { void (*show)(const T* item); };
+forall<              type T> struct Vec1 { T* data; size_t len; };
+forall<covariant constness C>
+struct Example {
+    View<Foo<C>> items;
+    Show<Bar<C>> thing;
+};
+forall<covariant constness C, covariant(C) type T>
+struct Vec2 { C T* data; size_t len; };
+forall<covariant constness C>
+struct A { Vec2<const, Foo<C>> v; };
+forall<covariant constness C>
+struct D { Vec2<C, Foo<C>> v; };
+forall<covariant constness C, covariant(C) constness E>
+struct F { Vec2<C, Foo<E>> v; };
+forall<covariant constness C> struct P { C Foo<C>* p; };
+
+int printf(const char *, ...);
+int takes(Vec2<const, Vec2<const, Foo<const>>> v) { return *v.data[0].data[0].elem; }
+int stakes(slice<const, slice<const, int>> s) { return s[1][0] + (int)s.length; }
+int main(void) {
+	int one = 1, two = 2;
+	Foo<mut> fm = { &one };
+	Vec2<mut, Foo<mut>> inner = { &fm, 1 };
+	Vec2<mut, Vec2<mut, Foo<mut>>> outer = { &inner, 1 };
+	Vec2<const, Vec2<const, Foo<const>>> c = outer;
+	D<mut> dm = { inner };
+	D<const> dc = dm;
+	F<mut, mut> f1 = { inner };
+	F<const, const> f2 = f1;
+	F<const, mut> f3 = f1;
+	int xs[2] = {5, 6}, ys[1] = {7};
+	slice<mut, int> rows[2] = { xs, ys };
+	slice<mut, slice<mut, int>> grid = rows;
+	printf(cn"%d %d %d %d %d\n", takes(outer), *c.data->data->elem, *dc.v.data->elem, *f2.v.data->elem + *f3.v.data->elem, stakes(grid));
+	(void)two;
+	return 0;
+}

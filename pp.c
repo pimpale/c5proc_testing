@@ -851,9 +851,9 @@ next(void)
 	}
 
 	/* keywords spelled in C5 files */
-	if (tok.kind >= C5_ARRAY && tok.kind <= C5_SLICE && tok.c5) {
+	if (tok.kind >= C5_COUNTOF && tok.kind <= C5_SLICE && tok.c5) {
 		switch (tok.kind) {
-		case C5_ARRAY:    tok.kind = T_ARRAY;    break;
+		case C5_COUNTOF:  tok.kind = T_COUNTOF;  break;
 		case C5_DEFER:    tok.kind = T_DEFER;    break;
 		case C5_ERASED:   tok.kind = T_ERASED;   break;
 		case C5_EXISTS:   tok.kind = T_EXISTS;   break;

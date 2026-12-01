@@ -1,1 +1,1 @@
-forall<size +N> struct A { array<int, N> a; };
+forall<covariant size N> struct A { int a[N]; };

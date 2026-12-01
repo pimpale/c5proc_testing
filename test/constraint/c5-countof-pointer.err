@@ -1,0 +1,1 @@
+error: countof operator applied to a type that is not an array: 'int*'

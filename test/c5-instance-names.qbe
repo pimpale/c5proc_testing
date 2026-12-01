@@ -1,0 +1,130 @@
+data $.Lstring.2 = align 1 { b "%lu %lu %lu %lu %lu %lu %lu %lu\012\000", }
+export
+function w $main() {
+@start.1
+	%.1 =l alloc4 40
+	%.11 =l alloc4 20
+	%.16 =l alloc8 8
+	%.18 =l alloc8 8
+	%.20 =l alloc4 4
+	%.21 =l alloc4 4
+	%.22 =l alloc4 4
+	%.23 =l alloc8 8
+	%.24 =l alloc8 8
+	%.25 =l alloc8 16
+@body.2
+	storew 0, %.1
+	%.2 =l add %.1, 4
+	storew 0, %.2
+	%.3 =l add %.1, 8
+	storew 0, %.3
+	%.4 =l add %.1, 12
+	storew 0, %.4
+	%.5 =l add %.1, 16
+	storew 0, %.5
+	%.6 =l add %.1, 20
+	storew 0, %.6
+	%.7 =l add %.1, 24
+	storew 0, %.7
+	%.8 =l add %.1, 28
+	storew 0, %.8
+	%.9 =l add %.1, 32
+	storew 0, %.9
+	%.10 =l add %.1, 36
+	storew 0, %.10
+	storew 0, %.11
+	%.12 =l add %.11, 4
+	storew 0, %.12
+	%.13 =l add %.11, 8
+	storew 0, %.13
+	%.14 =l add %.11, 12
+	storew 0, %.14
+	%.15 =l add %.11, 16
+	storew 0, %.15
+	%.17 =l call extern $"foo<struct {int x; int y;}, 5, >"(l %.1)
+	storel %.17, %.16
+	%.19 =l call extern $"foo<int, 5, >"(l %.11)
+	storel %.19, %.18
+	storew 0, %.20
+	storew 0, %.21
+	storew 0, %.22
+	storel 0, %.23
+	storel 0, %.24
+	storel 0, %.25
+	%.26 =l add %.25, 8
+	storel 0, %.26
+	%.27 =l call extern $"sz<Color>"(l %.20)
+	%.28 =l call extern $"sz<enum {A, B, C}>"(l %.21)
+	%.29 =l call extern $"sz<union {int i; float f;}>"(l %.22)
+	%.30 =l call extern $"sz<int(*)[3]>"(l %.23)
+	%.31 =l call extern $"sz<int(*)(int, char*)>"(l %.24)
+	%.32 =l call extern $"sz<int*[2]>"(l %.25)
+	%.33 =w call extern $printf(l $.Lstring.2, ..., l 40, l 20, l %.27, l %.28, l %.29, l %.30, l %.31, l %.32)
+	ret 0
+}
+export comdat
+function l $"foo<struct {int x; int y;}, 5, >"(l %.1) {
+@start.3
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.4
+	%.3 =l loadl %.2
+	ret %.3
+}
+export comdat
+function l $"foo<int, 5, >"(l %.1) {
+@start.5
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.6
+	%.3 =l loadl %.2
+	ret %.3
+}
+export comdat
+function l $"sz<Color>"(l %.1) {
+@start.7
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.8
+	ret 4
+}
+export comdat
+function l $"sz<enum {A, B, C}>"(l %.1) {
+@start.9
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.10
+	ret 4
+}
+export comdat
+function l $"sz<union {int i; float f;}>"(l %.1) {
+@start.11
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.12
+	ret 4
+}
+export comdat
+function l $"sz<int(*)[3]>"(l %.1) {
+@start.13
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.14
+	ret 8
+}
+export comdat
+function l $"sz<int(*)(int, char*)>"(l %.1) {
+@start.15
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.16
+	ret 8
+}
+export comdat
+function l $"sz<int*[2]>"(l %.1) {
+@start.17
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.18
+	ret 16
+}

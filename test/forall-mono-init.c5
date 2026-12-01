@@ -3,14 +3,14 @@ struct Pair {
 	char tag;
 	T first;
 	T second;
-	array<char, 4> name;
+	char name[4];
 };
 
 mono forall<type T>
 struct Box {
 	int n;
 	struct Pair<T> pair;
-	array<T, 2> arr;
+	T arr[2];
 };
 
 mono forall<type T>

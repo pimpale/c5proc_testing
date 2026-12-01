@@ -250,17 +250,14 @@ typesubst(struct type *t, enum typequal *tq, struct generic *g, struct genarg *a
 				n->incomplete = exprhasparamkind(len, false);
 				n->prop |= PROPDEPLEN;
 				n->u.array.length = len;
-				n->u.array.byvalue = t->u.array.byvalue;
 				return n;
 			}
 			if (len->type->u.arith.issigned && len->u.constant.u >> 63)
 				error(&tok.loc, "array length must be non-negative");
 			n = mkarraytype(n, q, len->u.constant.u);
-			if (t->u.array.byvalue) {
-				n->u.array.byvalue = true;
-				n->u.array.length = len;
-				n->incomplete = false;
-			}
+			/* the length is known, though it may be zero */
+			n->u.array.length = len;
+			n->incomplete = false;
 			return n;
 		}
 		if (t->u.array.length && t->u.array.length->kind == EXPRCONST)
@@ -269,12 +266,8 @@ typesubst(struct type *t, enum typequal *tq, struct generic *g, struct genarg *a
 			n = mkarraytype(n, q, 0);
 		else
 			n = mkarraytype(n, q, t->size / t->base->size);
-		if (typedep(n) || t->u.array.byvalue)
-			n->u.array.length = t->u.array.length;
-		if (t->u.array.byvalue) {
-			n->u.array.byvalue = true;
-			n->incomplete = false;
-		}
+		n->u.array.length = t->u.array.length;
+		n->incomplete = t->incomplete;
 		return n;
 	case TYPEFUNC:
 		n = mktype(TYPEFUNC, t->prop);
@@ -492,6 +485,71 @@ unifysize(struct generic *g, struct genarg *bind, struct expr *p, struct expr *a
 }
 
 /*
+How an instance of g with the arguments `from` converts to one with the
+arguments `to` in parameter i: 1 if the argument may convert the same
+way, -1 if the opposite way, 0 if it must stay the same. A parameter
+declared `covariant(C)` only varies when the argument for C is const
+in the instance that results from converting C itself, which is `to`
+unless C is contravariant.
+*/
+static int
+variance(struct generic *g, size_t i, struct genarg *from, struct genarg *to)
+{
+	struct genarg *a;
+	size_t j;
+
+	if (!g->params[i].variance || !g->params[i].cond)
+		return g->params[i].variance;
+	for (j = 0; j < g->nparam; ++j) {
+		if (g->params[j].kind != GENCONSTNESS || !(g->params[i].cond & g->params[j].bit))
+			continue;
+		a = g->params[j].variance < 0 ? from : to;
+		if (!(a[j].qual & QUALCONST))
+			return 0;
+	}
+	return g->params[i].variance;
+}
+
+/* how parameter i of g was declared to vary, as it is written */
+const char *
+genvariancename(struct generic *g, size_t i)
+{
+	static char buf[128];
+	size_t j, n;
+	bool first;
+
+	n = snprintf(buf, sizeof(buf), "%s", g->params[i].variance > 0 ? "covariant" : "contravariant");
+	if (!g->params[i].cond)
+		return buf;
+	first = true;
+	for (j = 0; j < g->nparam && n < sizeof(buf); ++j) {
+		if (g->params[j].kind != GENCONSTNESS || !(g->params[i].cond & g->params[j].bit))
+			continue;
+		n += snprintf(buf + n, sizeof(buf) - n, "%s%s", first ? "(" : ", ", g->params[j].name);
+		first = false;
+	}
+	if (n < sizeof(buf))
+		snprintf(buf + n, sizeof(buf) - n, ")");
+	return buf;
+}
+
+/* the names of the constness parameters of g in q, for diagnostics */
+static const char *
+condnames(struct generic *g, enum typequal q)
+{
+	static char buf[128];
+	size_t j, n;
+
+	n = 0;
+	buf[0] = '\0';
+	for (j = 0; j < g->nparam && n < sizeof(buf); ++j) {
+		if (g->params[j].kind == GENCONSTNESS && q & g->params[j].bit)
+			n += snprintf(buf + n, sizeof(buf) - n, "%s'%s'", n ? " and " : "", g->params[j].name);
+	}
+	return buf;
+}
+
+/*
 The join of two constness arguments: const if either is, and otherwise
 whichever constness parameters either one is.
 */
@@ -559,9 +617,9 @@ genscanconst(struct generic *g, struct genarg *bind, struct type *p, struct type
 		aargs = a->u.structunion.genargs;
 		for (i = 0; i < tg->nparam; ++i) {
 			if (tg->params[i].kind == GENCONSTNESS)
-				scanqual(g, bind, pargs[i].qual, aargs[i].qual, sign * tg->params[i].variance);
+				scanqual(g, bind, pargs[i].qual, aargs[i].qual, sign * variance(tg, i, aargs, pargs));
 			else if (pargs[i].type)
-				genscanconst(g, bind, pargs[i].type, aargs[i].type, sign * tg->params[i].variance);
+				genscanconst(g, bind, pargs[i].type, aargs[i].type, sign * variance(tg, i, aargs, pargs));
 		}
 		break;
 	}
@@ -598,7 +656,7 @@ genunify(struct generic *g, struct genarg *bind, struct type *p, enum typequal p
 			return false;
 		return genunify(g, bind, p->base, p->qual, a->base, a->qual);
 	case TYPEARRAY:
-		if (a->kind != TYPEARRAY || a->u.array.byvalue != p->u.array.byvalue)
+		if (a->kind != TYPEARRAY)
 			return false;
 		if (p->prop & PROPDEPLEN && a->prop & PROPDEPLEN) {
 			if (!unifysize(g, bind, p->u.array.length, a->u.array.length))
@@ -749,7 +807,7 @@ typeconstconv(struct type *from, struct type *to)
 		fargs = from->u.structunion.genargs;
 		targs = to->u.structunion.genargs;
 		for (i = 0; i < g->nparam; ++i) {
-			v = g->params[i].variance;
+			v = variance(g, i, fargs, targs);
 			switch (g->params[i].kind) {
 			case GENCONSTNESS:
 				if (v > 0 ? !qualsubset(fargs[i].qual, targs[i].qual) : v < 0 ? !qualsubset(targs[i].qual, fargs[i].qual) : fargs[i].qual != targs[i].qual)
@@ -791,6 +849,18 @@ convfail(struct type *from, struct type *to, const char *fmt, ...)
 		va_end(ap);
 	}
 	return false;
+}
+
+/* the arguments for parameter i of g differ, and it does not vary */
+static bool
+convinvariant(struct type *from, struct type *to, struct generic *g, size_t i)
+{
+	const char *name;
+
+	name = g->name ? g->name : "<anonymous>";
+	if (g->params[i].variance)
+		return convfail(from, to, "parameter '%s' of '%s' is marked '%s', so its arguments can only differ when %s is const", g->params[i].name, name, genvariancename(g, i), condnames(g, g->params[i].cond));
+	return convfail(from, to, "parameter '%s' of '%s' is not marked 'covariant' or 'contravariant', and its arguments differ", g->params[i].name, name);
 }
 
 /*
@@ -850,21 +920,21 @@ convwhy(struct type *from, struct type *to)
 		targs = to->u.structunion.genargs;
 		name = g->name ? g->name : "<anonymous>";
 		for (i = 0; i < g->nparam; ++i) {
-			v = g->params[i].variance;
+			v = variance(g, i, fargs, targs);
 			switch (g->params[i].kind) {
 			case GENCONSTNESS:
 				if (fargs[i].qual == targs[i].qual)
 					break;
 				if (!v)
-					return convfail(from, to, "parameter '%s' of '%s' is not marked '+' or '-', and its arguments differ", g->params[i].name, name);
+					return convinvariant(from, to, g, i);
 				if (v > 0 ? !qualsubset(fargs[i].qual, targs[i].qual) : !qualsubset(targs[i].qual, fargs[i].qual))
-					return convfail(from, to, "parameter '%s' of '%s' is marked '%c', so it only converts from %s to %s", g->params[i].name, name, v > 0 ? '+' : '-', v > 0 ? "mut" : "const", v > 0 ? "const" : "mut");
+					return convfail(from, to, "parameter '%s' of '%s' is marked '%s', so it only converts from %s to %s", g->params[i].name, name, genvariancename(g, i), v > 0 ? "mut" : "const", v > 0 ? "const" : "mut");
 				break;
 			case GENTYPE:
 				if (typecompatible(fargs[i].type, targs[i].type))
 					break;
 				if (!v)
-					return convfail(from, to, "parameter '%s' of '%s' is not marked '+' or '-', and its arguments differ", g->params[i].name, name);
+					return convinvariant(from, to, g, i);
 				if (v > 0 ? !convwhy(fargs[i].type, targs[i].type) : !convwhy(targs[i].type, fargs[i].type))
 					return false;
 				break;
@@ -974,57 +1044,100 @@ signname(int sign)
 	return sign > 0 ? "positive" : sign < 0 ? "negative" : "invariant";
 }
 
-/* parameter i of g occurs in a position of the given sign in member m */
+/*
+Parameter i of g occurs in member m in a position of the given sign,
+which only holds when the constness parameters in `cond` are const, and
+is invariant otherwise.
+*/
 static void
-varianceuse(struct generic *g, size_t i, int sign, struct member *m)
+varianceuse(struct generic *g, size_t i, int sign, enum typequal cond, struct member *m)
 {
-	int v;
+	struct genparam *p;
+	const char *gname, *mname;
+	char marker[128];
 
-	v = g->params[i].variance;
-	if (v && v != sign)
-		error(&tok.loc, "parameter '%s' of '%s' is declared '%c', but member '%s' uses it in %s %s position", g->params[i].name, g->name ? g->name : "<anonymous>", v > 0 ? '+' : '-', m->name ? m->name : "<anonymous>", sign ? "a" : "an", signname(sign));
+	p = &g->params[i];
+	if (!p->variance)
+		return;
+	gname = g->name ? g->name : "<anonymous>";
+	mname = m->name ? m->name : "<anonymous>";
+	snprintf(marker, sizeof(marker), "%s", genvariancename(g, i));
+	if (p->variance != sign)
+		error(&tok.loc, "parameter '%s' of '%s' is declared '%s', but member '%s' uses it in %s %s position", p->name, gname, marker, mname, sign ? "a" : "an", signname(sign));
+	/*
+	The parameter may be where a position depends on the constness
+	it is declared to depend on. A constness parameter may also be
+	where the position depends on itself, since it only ever
+	changes to what makes the position hold.
+	*/
+	cond &= ~p->cond;
+	if (p->kind == GENCONSTNESS)
+		cond &= ~p->bit;
+	if (cond)
+		error(&tok.loc, "parameter '%s' of '%s' is declared '%s', but member '%s' uses it in a position that is only %s when %s is const", p->name, gname, marker, mname, sign > 0 ? "covariant" : "contravariant", condnames(g, cond));
 }
 
 static void
-variancequal(struct generic *g, enum typequal q, int sign, struct member *m)
+variancequal(struct generic *g, enum typequal q, int sign, enum typequal cond, struct member *m)
 {
 	size_t i;
 
 	for (i = 0; i < g->nparam; ++i) {
 		if (g->params[i].kind == GENCONSTNESS && q & g->params[i].bit)
-			varianceuse(g, i, sign, m);
+			varianceuse(g, i, sign, cond, m);
 	}
 }
 
+/*
+What can be reached through something qualified with q can only be
+read if q is const. If q is instead a constness parameter of g, that
+holds when the parameter is const, so it is added to *cond. Returns
+whether either is the case.
+*/
+static bool
+readonlywhen(struct generic *g, enum typequal q, enum typequal *cond)
+{
+	if (q & QUALCONST)
+		return true;
+	q &= constbits(g);
+	/* with several parameters, any one being const would do, which is not tracked */
+	if (!q || q & (q - 1))
+		return false;
+	*cond |= q;
+	return true;
+}
+
 static void
-variancetype(struct generic *g, struct type *t, int sign, struct member *m)
+variancetype(struct generic *g, struct type *t, int sign, enum typequal cond, struct member *m)
 {
 	struct generic *tg;
 	struct genarg *args;
 	struct decl *p;
-	size_t i;
+	enum typequal c;
+	size_t i, j;
+	int v;
 
 	if (!typehasparam(t, g))
 		return;
 	switch (t->kind) {
 	case TYPEPARAM:
-		varianceuse(g, t->u.param.index, sign, m);
+		varianceuse(g, t->u.param.index, sign, cond, m);
 		break;
 	case TYPEPOINTER:
-		variancequal(g, t->qual, sign, m);
+		variancequal(g, t->qual, sign, cond, m);
 		/* something can be stored through a pointer unless it is to const, or to a function */
-		if (t->base->kind != TYPEFUNC && !(t->qual & QUALCONST))
+		if (t->base->kind != TYPEFUNC && !readonlywhen(g, t->qual, &cond))
 			sign = 0;
-		variancetype(g, t->base, sign, m);
+		variancetype(g, t->base, sign, cond, m);
 		break;
 	case TYPEARRAY:
-		variancequal(g, t->qual, sign, m);
-		variancetype(g, t->base, sign, m);
+		variancequal(g, t->qual, sign, cond, m);
+		variancetype(g, t->base, sign, cond, m);
 		break;
 	case TYPEFUNC:
-		variancetype(g, t->base, sign, m);
+		variancetype(g, t->base, sign, cond, m);
 		for (p = t->u.func.params; p; p = p->next)
-			variancetype(g, p->type, -sign, m);
+			variancetype(g, p->type, -sign, cond, m);
 		break;
 	case TYPESTRUCT:
 	case TYPEUNION:
@@ -1034,24 +1147,38 @@ variancetype(struct generic *g, struct type *t, int sign, struct member *m)
 			break;
 		args = t->u.structunion.genargs;
 		for (i = 0; i < tg->nparam; ++i) {
+			/* which depends on the arguments for the constness parameters it is declared to depend on */
+			v = tg->params[i].variance;
+			c = cond;
+			for (j = 0; v && j < tg->nparam; ++j) {
+				if (tg->params[j].kind == GENCONSTNESS && tg->params[i].cond & tg->params[j].bit && !readonlywhen(g, args[j].qual, &c))
+					v = 0;
+			}
 			if (tg->params[i].kind == GENCONSTNESS)
-				variancequal(g, args[i].qual, sign * tg->params[i].variance, m);
+				variancequal(g, args[i].qual, sign * v, c, m);
 			else if (args[i].type)
-				variancetype(g, args[i].type, sign * tg->params[i].variance, m);
+				variancetype(g, args[i].type, sign * v, c, m);
 		}
 		break;
 	}
 }
 
 /*
-Check the `+` and `-` markers on the parameters of the generic struct
-or union g against its members. Every place a parameter appears has a
+Check the variance markers on the parameters of the generic struct or
+union g against its members. Every place a parameter appears has a
 sign, the product of the signs of what it is nested in: a member, the
 target of a pointer to const, and the result of a function are
 positive, a parameter of a function is negative, the target of any
 other pointer is zero, and an argument for another struct has the sign
-of that struct's parameter. A parameter declared `+` must only appear
-in positive positions, and one declared `-` only in negative ones.
+of that struct's parameter. A parameter declared covariant must only
+appear in positive positions, and one declared contravariant only in
+negative ones.
+
+The target of a pointer qualified with a constness parameter C, as in
+`C T *`, keeps its sign only when C is const, and so does an argument
+for a parameter that another struct declares `covariant(D)`, where C
+is the argument for D. A parameter may appear in such a position if it
+is declared `covariant(C)` itself, or if it is C.
 */
 void
 genvariancecheck(struct generic *g)
@@ -1059,8 +1186,8 @@ genvariancecheck(struct generic *g)
 	struct member *m;
 
 	for (m = g->pattern->u.structunion.members; m; m = m->next) {
-		variancequal(g, m->qual, 1, m);
-		variancetype(g, m->type, 1, m);
+		variancequal(g, m->qual, 1, QUALNONE, m);
+		variancetype(g, m->type, 1, QUALNONE, m);
 	}
 }
 
@@ -1156,8 +1283,12 @@ genargs(struct scope *s, struct generic *g, bool allowauto)
 		}
 		q = QUALNONE;
 		t = typename(s, &q, NULL);
-		if (!t)
-			error(&tok.loc, "expected type for generic parameter '%s'", g->params[i].name);
+		if (!t) {
+			char msg[128];
+
+			snprintf(msg, sizeof(msg), "expected type for generic parameter '%s'", g->params[i].name);
+			typeexpected(s, msg);
+		}
 		/* a type parameter is never const, so that a value of its type can always be written */
 		if (q & QUALCONSTANT)
 			error(&tok.loc, "argument for type parameter '%s' cannot be const-qualified; constness is passed with a constness parameter", g->params[i].name);
@@ -1284,6 +1415,7 @@ typestr(struct array *buf, struct type *t, enum typequal q, const char *inner)
 	struct member *m;
 	struct decl *p;
 	char num[32];
+	size_t n, i;
 
 	switch (t->kind) {
 	case TYPEPOINTER:
@@ -1308,11 +1440,20 @@ typestr(struct array *buf, struct type *t, enum typequal q, const char *inner)
 		free(tmp.val);
 		return;
 	case TYPEARRAY:
-		if (t->u.array.byvalue)
-			break;
 		addstr(&tmp, inner);
-		if (t->incomplete) {
+		if (t->u.array.length && t->u.array.length->kind == EXPRSIZEPARAM) {
+			addstr(&tmp, "[");
+			addstr(&tmp, t->u.array.length->u.sizeparam.gen->params[t->u.array.length->u.sizeparam.index].name);
+			addstr(&tmp, "]");
+		} else if (t->prop & PROPDEPLEN) {
+			addstr(&tmp, "[?]");
+		} else if (t->u.array.length && t->u.array.length->kind == EXPRCONST) {
+			snprintf(num, sizeof(num), "[%llu]", t->u.array.length->u.constant.u);
+			addstr(&tmp, num);
+		} else if (t->incomplete) {
 			addstr(&tmp, "[]");
+		} else if (t->prop & PROPVM && !t->size) {
+			addstr(&tmp, "[*]");
 		} else {
 			snprintf(num, sizeof(num), "[%llu]", t->base->size ? t->size / t->base->size : 0);
 			addstr(&tmp, num);
@@ -1364,28 +1505,24 @@ typestr(struct array *buf, struct type *t, enum typequal q, const char *inner)
 	case TYPEPARAM:
 		addstr(buf, t->u.param.name);
 		break;
-	case TYPEARRAY:
-		addstr(buf, "array<");
-		typestr(buf, t->base, t->qual, "");
-		if (t->u.array.length && t->u.array.length->kind == EXPRSIZEPARAM) {
-			addstr(buf, ", ");
-			addstr(buf, t->u.array.length->u.sizeparam.gen->params[t->u.array.length->u.sizeparam.index].name);
-		} else if (t->prop & PROPDEPLEN || typedep(t->base)) {
-			addstr(buf, ", ?");
-		} else {
-			snprintf(num, sizeof(num), ", %llu", t->base->size ? t->size / t->base->size : 0);
-			addstr(buf, num);
-		}
-		addstr(buf, ">");
-		break;
 	case TYPEENUM:
-		/* an enum type is compatible with its underlying integer type */
-		switch (t->size) {
-		case 1: addstr(buf, t->u.arith.issigned ? "signed char" : "unsigned char"); break;
-		case 2: addstr(buf, t->u.arith.issigned ? "short" : "unsigned short"); break;
-		case 4: addstr(buf, t->u.arith.issigned ? "int" : "unsigned int"); break;
-		default: addstr(buf, t->u.arith.issigned ? "long" : "unsigned long"); break;
+		if (t->u.arith.tag) {
+			addstr(buf, t->u.arith.tag);
+			break;
 		}
+		/* the enumerators are listed last first */
+		addstr(buf, "enum {");
+		n = 0;
+		for (p = t->u.arith.consts; p; p = p->next)
+			++n;
+		for (; n > 0; --n) {
+			for (p = t->u.arith.consts, i = 1; i < n; ++i)
+				p = p->next;
+			addstr(buf, p->name);
+			if (n > 1)
+				addstr(buf, ", ");
+		}
+		addstr(buf, "}");
 		break;
 	case TYPESTRUCT:
 	case TYPEUNION:
@@ -1428,7 +1565,7 @@ geninstname(struct generic *g, struct genarg *args)
 /*
 The built-in generic struct that slices are instances of:
 
-	forall<constness +C, type T>
+	forall<covariant constness C, covariant(C) type T>
 	struct slice { C T *data; size_t length; };
 */
 static struct generic *slicegen;
@@ -1455,6 +1592,9 @@ mkslicetype(struct type *elem, enum typequal qual)
 		g->params[0].name = "C";
 		g->params[0].bit = QUALCPARAM0;
 		g->params[0].variance = 1;
+		/* elements can only be read through a slice of const, so they may convert */
+		g->params[1].variance = 1;
+		g->params[1].cond = QUALCPARAM0;
 		g->params[1].kind = GENTYPE;
 		g->params[1].name = "T";
 		g->params[1].type = mkparamtype(g, 1, "T");
@@ -1579,7 +1719,7 @@ arraylen(struct type *t)
 {
 	if (t->prop & PROPDEPLEN)
 		return t->u.array.length;
-	if (t->incomplete || t->prop & PROPVM || !t->base->size && !t->u.array.byvalue)
+	if (t->incomplete || t->prop & PROPVM)
 		return NULL;
 	if (t->u.array.length && t->u.array.length->kind == EXPRCONST)
 		return t->u.array.length;
@@ -1639,8 +1779,6 @@ unifytypes(struct unifier *u, struct type *a, enum typequal aq, struct type *b, 
 	case TYPEPOINTER:
 		return unifytypes(u, a->base, a->qual, b->base, b->qual, depth + 1);
 	case TYPEARRAY:
-		if (a->u.array.byvalue != b->u.array.byvalue)
-			return false;
 		al = arraylen(a);
 		bl = arraylen(b);
 		if (!al != !bl || al && !unifysizes(u, al, bl, depth + 1))

@@ -1,1 +1,1 @@
-slice<mut, unsigned char> s = "text";
+slice<mut, int> s = "text";

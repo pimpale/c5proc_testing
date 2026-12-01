@@ -24,8 +24,8 @@ int f(void) {
 	puts(STR(a));
 	puts(CAT(MS, G));
 	/* UTF-8 strings with no terminator */
-	array<unsigned char, 2> x = LOCAL;
-	array<unsigned char, 2> y = ID("hi");
-	array<unsigned char, 4> z = ID(LOCAL) MSG;
+	unsigned char x[2] = LOCAL;
+	unsigned char y[2] = ID("hi");
+	unsigned char z[4] = ID(LOCAL) MSG;
 	return SIZE(a) + PICK(a) + sizeof(x) + sizeof(MSG);
 }

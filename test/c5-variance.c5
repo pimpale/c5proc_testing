@@ -1,12 +1,12 @@
 int printf(const char *, ...);
 
-forall<constness +C> struct Foo { C int* elem; };
-forall<constness -C> struct Bar { int (*func)(C int* param); };
-forall<type +T> struct View { const T* data; unsigned long len; };
+forall<covariant constness C> struct Foo { C int* elem; };
+forall<contravariant constness C> struct Bar { int (*func)(C int* param); };
+forall<covariant type T> struct View { const T* data; unsigned long len; };
 forall<type T> struct Vec { T* data; unsigned long len; };
-forall<type -T> struct Show { int (*show)(const T* item); };
+forall<contravariant type T> struct Show { int (*show)(const T* item); };
 
-forall<constness +C>
+forall<covariant constness C>
 struct Doc {
 	View<Foo<C>> items;
 	Show<Bar<C>> thing;
@@ -42,7 +42,7 @@ int main(void) {
 	Bar<const> bc = { readint };
 	Bar<mut> bm = bc;
 
-	array<Foo<mut>, 2> arr = { {&x}, {&y} };
+	Foo<mut> arr[2] = { {&x}, {&y} };
 	View<Foo<mut>> ms = { arr, 2 };
 	View<Foo<const>> cs = ms;
 
@@ -55,7 +55,7 @@ int main(void) {
 	/* explicit cast */
 	Foo<mut> back = (Foo<mut>)c;
 
-	array<char, 3> buf = { 'a', 'b', 'c' };
+	char buf[3] = { 'a', 'b', 'c' };
 	slice<mut, char> ms2 = buf[...];
 	slice<const, char> cs2 = ms2;
 	int r = eq(ms2, cs2);

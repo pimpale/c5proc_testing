@@ -60,7 +60,7 @@ forall<type T>
 T *null_of(void) { return nullptr; }
 
 int main(void) {
-	array<int, 3> xs = {1, 2, 3}, ys = {1, 2, 3}, zs = {1, 2, 4};
+	int xs[3] = {1, 2, 3}, ys[3] = {1, 2, 3}, zs[3] = {1, 2, 4};
 	Vec<int> a = {xs, 3}, b = {ys, 3}, c = {zs, 3};
 	int i = 1, j = 1;
 	double d = 1.5, e = 2.5;

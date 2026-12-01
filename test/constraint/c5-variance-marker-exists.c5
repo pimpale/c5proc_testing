@@ -1,1 +1,1 @@
-exists<type +D> struct E { D* d; };
+exists<covariant type D> struct E { D* d; };

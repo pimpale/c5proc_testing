@@ -1,1 +1,1 @@
-forall<type -T> struct Src { T (*make)(void); };
+forall<contravariant type T> struct Src { T (*make)(void); };

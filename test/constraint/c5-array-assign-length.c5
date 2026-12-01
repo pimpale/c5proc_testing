@@ -1,1 +1,1 @@
-void f(void) { array<int, 2> a = {1, 2}; array<int, 3> b; b = a; }
+void f(void) { int a[2] = {1, 2}; int b[3]; b = a; }

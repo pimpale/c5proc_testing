@@ -57,5 +57,5 @@ targinit(const char *name)
 		fatal("unknown target '%s'", name);
 	typechar.u.arith.issigned = targ->signedchar;
 	qual = QUALNONE;
-	typeadjvalist = typeadjust(targ->typevalist, &qual);
+	typeadjvalist = typeadjust(targ->typevalist, &qual, false);
 }

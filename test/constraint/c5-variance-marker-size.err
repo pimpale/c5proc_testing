@@ -1,1 +1,1 @@
-error: size parameter cannot be marked '+'
+error: size parameter cannot be marked 'covariant'

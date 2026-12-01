@@ -1,0 +1,1 @@
+error: parameter 'T' of 'Y' is declared 'covariant', but member 'd' uses it in a position that is only covariant when 'C' is const

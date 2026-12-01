@@ -1,0 +1,1 @@
+error: value has type 'int[2]', but type 'slice<const, int>' is expected (only an array object of known length converts to a slice)

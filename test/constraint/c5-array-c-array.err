@@ -1,1 +1,0 @@
-error: C arrays are not allowed in C5 files; use array<T, N>

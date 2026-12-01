@@ -1,0 +1,21 @@
+int printf(const char *, ...);
+forall<type T> T *first(T *p) { return p; }
+forall<constness C, type T> C T *at(slice<C, T> s, unsigned long i) { return s.data; }
+forall<constness C, type T> unsigned long len(slice<C, T> s) { return s.length; }
+mono forall<type T> unsigned long size(T x) { return sizeof(x); }
+mono forall<type T, size N> T last(T a[N]) { return a[N - 1]; }
+forall<constness C, type T> C T *pfirst(C T *p) { return p; }
+int main(void) {
+	int xs[4] = {1, 2, 3, 4};
+	const int cs[2] = {8, 9};
+	slice<mut, int> s = xs[1 ...];
+	int *a = first(xs);
+	int *b = first(s);
+	const int *c = at(cs, 1);
+	*at(xs, 0) = 10;
+	const int *d = pfirst(cs);
+	printf(cn"%d %d %d %d %d\n", *a, *b, *c, *d, last(xs));
+	printf(cn"%lu %lu %lu %lu %lu\n", len(xs), len(cs), len(s), size(xs), size(cs));
+	printf(cn"%lu %lu %d\n", size("hey"), len("hello"), last(cs));
+	return 0;
+}

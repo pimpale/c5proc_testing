@@ -1,1 +1,1 @@
-forall<constness +C> C char* find(C char* s);
+forall<covariant constness C> C char* find(C char* s);

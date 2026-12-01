@@ -1,0 +1,169 @@
+data $.Lstring.2 = align 1 { b "%lu\012\000", }
+export
+function $func(l %.1) {
+@start.1
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.2
+	%.3 =l udiv 8, 8
+	%.4 =w call extern $printf(l $.Lstring.2, ..., l %.3)
+	%.5 =l loadl %.2
+	%.6 =l extsw 0
+	%.7 =l mul %.6, 4
+	%.8 =l add %.5, %.7
+	storew 42, %.8
+	ret
+}
+type :slice.1 = { l, l, }
+export
+function w $ssum(:slice.1 %.1) {
+@start.3
+	%.2 =l alloc4 4
+	%.3 =l alloc8 8
+@body.4
+	storew 0, %.2
+	%.4 =l extsw 0
+	storel %.4, %.3
+@for_cond.5
+	%.5 =l loadl %.3
+	%.6 =l add %.1, 8
+	%.7 =l loadl %.6
+	%.8 =w cultl %.5, %.7
+	jnz %.8, @for_body.6, @for_join.8
+@for_body.6
+	%.9 =w loadw %.2
+	%.10 =l add %.1, 0
+	%.11 =l loadl %.10
+	%.12 =l loadl %.3
+	%.13 =l mul %.12, 4
+	%.14 =l add %.11, %.13
+	%.15 =w loadw %.14
+	%.16 =w add %.9, %.15
+	storew %.16, %.2
+@for_cont.7
+	%.17 =l loadl %.3
+	%.18 =l add %.17, 1
+	storel %.18, %.3
+	jmp @for_cond.5
+@for_join.8
+	%.19 =w loadw %.2
+	ret %.19
+}
+data $.Lstring.5 = align 1 { b "%d %lu %lu %d %d\012\000", }
+data $.Lstring.6 = align 1 { b "%lu %lu\012\000", }
+data $.Lstring.7 = align 1 { b "%d %d %d\012\000", }
+data $.Lstring.8 = align 1 { b "xyz\000", }
+data $.Lstring.9 = align 1 { b "%s %s %c %lu %lu %lu %d\012\000", }
+export
+function w $main() {
+@start.9
+	%.1 =l alloc4 20
+	%.6 =l alloc4 12
+	%.9 =l alloc4 12
+	%.10 =l alloc8 8
+	%.26 =l alloc8 16
+	%.31 =l alloc4 16
+	%.40 =l alloc8 8
+	%.41 =l alloc8 16
+	%.54 =l alloc4 4
+	%.59 =l alloc8 8
+	%.60 =l alloc4 3
+	%.64 =l alloc4 4
+@body.10
+	storew 1, %.1
+	%.2 =l add %.1, 4
+	storew 2, %.2
+	%.3 =l add %.1, 8
+	storew 3, %.3
+	%.4 =l add %.1, 12
+	storew 4, %.4
+	%.5 =l add %.1, 16
+	storew 5, %.5
+	storew 7, %.6
+	%.7 =l add %.6, 4
+	storew 8, %.7
+	%.8 =l add %.6, 8
+	storew 9, %.8
+	call extern $func(l %.1)
+	storel %.1, %.10
+	%.11 =w loadw %.6
+	storew %.11, %.9
+	%.12 =l add %.6, 4
+	%.13 =l add %.9, 4
+	%.14 =w loadw %.12
+	storew %.14, %.13
+	%.15 =l add %.12, 4
+	%.16 =l add %.13, 4
+	%.17 =w loadw %.15
+	storew %.17, %.16
+	%.18 =l extsw 0
+	%.19 =l mul %.18, 4
+	%.20 =l add %.1, %.19
+	%.21 =w loadw %.20
+	%.22 =l extsw 2
+	%.23 =l mul %.22, 4
+	%.24 =l add %.9, %.23
+	%.25 =w loadw %.24
+	storel %.1, %.26
+	%.27 =l add %.26, 8
+	storel 5, %.27
+	%.28 =w call extern $ssum(:slice.1 %.26)
+	%.29 =w call extern $printf(l $.Lstring.5, ..., w %.21, l 8, l 5, w %.25, w %.28)
+	%.30 =w call extern $printf(l $.Lstring.6, ..., l 8, l 8)
+	%.32 =w loadw %.6
+	storew %.32, %.31
+	%.33 =l add %.6, 4
+	%.34 =l add %.31, 4
+	%.35 =w loadw %.33
+	storew %.35, %.34
+	%.36 =l add %.33, 4
+	%.37 =l add %.34, 4
+	%.38 =w loadw %.36
+	storew %.38, %.37
+	%.39 =l add %.31, 12
+	storew 4, %.39
+	storel %.1, %.40
+	storel %.40, %.41
+	%.42 =l add %.41, 8
+	storel 0, %.42
+	%.43 =l add %.31, 0
+	%.44 =l extsw 1
+	%.45 =l mul %.44, 4
+	%.46 =l add %.43, %.45
+	%.47 =w loadw %.46
+	%.48 =l add %.31, 12
+	%.49 =w loadw %.48
+	%.50 =l add %.41, 0
+	%.51 =l loadl %.50
+	%.52 =w ceql %.40, %.51
+	%.53 =w call extern $printf(l $.Lstring.7, ..., w %.47, w %.49, w %.52)
+	%.55 =l add %.54, 0
+	storeb 97, %.55
+	%.56 =l add %.54, 1
+	storeb 98, %.56
+	%.57 =l add %.54, 2
+	storeb 99, %.57
+	%.58 =l add %.54, 3
+	storeb 0, %.58
+	storel $.Lstring.8, %.59
+	%.61 =l add %.60, 0
+	storeb 97, %.61
+	%.62 =l add %.60, 1
+	storeb 98, %.62
+	%.63 =l add %.60, 2
+	storeb 99, %.63
+	storew 3, %.64
+	%.65 =w loadw %.64
+	%.66 =l extsw %.65
+	%.67 =l mul %.66, 4
+	%.68 =l alloc4 %.67
+	%.69 =l loadl %.59
+	%.70 =l extsw 2
+	%.71 =l mul %.70, 1
+	%.72 =l add %.60, %.71
+	%.73 =w loadsb %.72
+	%.74 =w extsb %.73
+	%.75 =l udiv %.67, 4
+	%.76 =w call extern $printf(l $.Lstring.9, ..., l %.54, l %.69, w %.74, l 4, l 3, l %.75, w 1)
+	ret 0
+}

@@ -146,13 +146,14 @@ struct type {
 			/* for enum types, whether the underlying type is fixed, and the enumerators */
 			bool isfixed;
 			struct decl *consts;
+			char *tag;
 		} arith;
 		struct {
 			struct expr *length;
 			enum typequal ptrqual;
 			struct value *size;
-			/* a C5 array<T, N>, which is passed, returned, and assigned by value */
-			bool byvalue;
+			/* declared in a C5 file, where variable length arrays are not allowed */
+			bool c5;
 		} array;
 		struct {
 			bool isvararg;
@@ -517,7 +518,7 @@ struct type *typecomposite(struct type *, struct type *);
 struct type *typeunqual(struct type *, enum typequal *);
 struct type *typecommonreal(struct type *, unsigned, struct type *, unsigned);
 struct type *typepromote(struct type *, unsigned);
-struct type *typeadjust(struct type *, enum typequal *);
+struct type *typeadjust(struct type *, enum typequal *, bool);
 enum typeprop typeprop(struct type *);
 struct member *typemember(struct type *, const char *, unsigned long long *);
 bool typehasint(struct type *, unsigned long long, bool);
@@ -551,10 +552,17 @@ struct genparam {
 	enum typequal bit;
 	/*
 	for a parameter of a struct or union, how its instances convert
-	when the argument changes constness: 1 if declared `+` (the same
-	way), -1 if declared `-` (the opposite way), 0 if not at all
+	when the argument changes constness: 1 if declared covariant
+	(the same way), -1 if declared contravariant (the opposite way),
+	0 if not at all
 	*/
 	int variance;
+	/*
+	the constness parameters named in `covariant(C)`, as qualifier
+	bits: the instances only convert that way when the arguments
+	for all of them are const
+	*/
+	enum typequal cond;
 };
 
 /* parameters of a forall declaration */
@@ -596,6 +604,7 @@ bool genconstarg(struct scope *, enum typequal *);
 enum typequal genconstbits(struct generic *);
 bool typehasconstparam(struct type *, struct generic *, size_t);
 void genvariancecheck(struct generic *);
+const char *genvariancename(struct generic *, size_t);
 bool typeconstvariant(struct type *, struct type *);
 bool typeconstconv(struct type *, struct type *);
 const char *typeconvnote(struct type *, struct type *);
@@ -675,6 +684,7 @@ struct decl *mkdecl(char *name, enum declkind, struct type *, enum typequal, enu
 bool decl(struct scope *, struct funcctx *, struct stmt ***);
 struct type *typename(struct scope *, enum typequal *, struct expr **);
 bool istypestart(struct scope *);
+void typeexpected(struct scope *, const char *);
 struct decl *patternbinding(struct scope *);
 
 struct decl *stringdecl(struct expr *);
@@ -722,6 +732,7 @@ struct expr *exprmember(struct expr *, struct type *, struct member *, unsigned 
 struct expr *exprcompare(enum tokenkind, struct expr *, struct expr *);
 struct expr *exprtemp(struct type *);
 struct expr *exprunarray(struct expr *);
+bool arraycopies(struct type *, struct type *);
 struct genarg *exopen(struct generic *);
 void exopenreset(void);
 

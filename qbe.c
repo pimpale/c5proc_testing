@@ -697,7 +697,7 @@ funclval(struct func *f, struct expr *e)
 		lval.addr = funcexpr(f, e->base);
 		break;
 	default:
-		if (e->type->kind != TYPESTRUCT && e->type->kind != TYPEUNION && !(e->type->kind == TYPEARRAY && e->type->u.array.byvalue))
+		if (e->type->kind != TYPESTRUCT && e->type->kind != TYPEUNION && e->type->kind != TYPEARRAY)
 			error(&tok.loc, "expression is not an object");
 		lval.addr = funcexpr(f, e);
 	}
@@ -1214,8 +1214,8 @@ emittype(struct type *t)
 
 	if (t->value)
 		return;
-	if (t->kind == TYPEARRAY && t->u.array.byvalue) {
-		/* a C5 array is passed and returned like a struct containing it */
+	if (t->kind == TYPEARRAY) {
+		/* an array is passed and returned like a struct containing it */
 		for (sub = t->base; sub->kind == TYPEARRAY; sub = sub->base)
 			;
 		emittype(sub);

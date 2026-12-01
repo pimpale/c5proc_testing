@@ -1,2 +1,2 @@
 error: value has type 'slice<const, int>', but type 'slice<mut, int>' is expected (the types are const variants, but do not convert)
-note: 'slice<const, int>' does not convert to 'slice<mut, int>': parameter 'C' of 'slice' is marked '+', so it only converts from mut to const
+note: 'slice<const, int>' does not convert to 'slice<mut, int>': parameter 'C' of 'slice' is marked 'covariant', so it only converts from mut to const

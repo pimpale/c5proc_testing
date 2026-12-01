@@ -1051,6 +1051,8 @@ The list of reserved keywords in C5 incompatible mode is:
 * given
 * implicit
 * slice
+* defer
+* countof
 
 There are also contextual keywords:
 * As the first word of a parameter in a forall or exists parameter list

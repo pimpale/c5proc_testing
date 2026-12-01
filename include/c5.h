@@ -13,7 +13,4 @@ they are otherwise only available with their reserved spellings.
 #define mono     _Mono
 #define slice    _Slice
 
-typedef array _Array;
-typedef slice _Slice;
-
 #endif

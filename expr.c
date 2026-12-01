@@ -90,18 +90,65 @@ static struct expr *mkunaryexpr(enum tokenkind, struct expr *);
 static struct expr *mkbinaryexpr(struct location *, enum tokenkind, struct expr *, struct expr *);
 
 /*
-A C5 array is a value: it is assigned, passed, and returned as a whole.
-Like a C array, an expression of C5 array type is represented by a
-pointer to its first element, which is used for indexing and pointer
-arithmetic. This returns the array itself where its value is needed, or
-NULL if e is not a C5 array.
+An expression of array type is represented by a pointer to its first
+element, which is used for indexing and pointer arithmetic, and where a
+pointer is wanted. Where an array is wanted instead (an assignment to
+an array, an argument for a parameter of array type, a return from a
+function that returns an array), it is used as a whole. This returns
+the array itself, or NULL if e is not an array.
 */
 struct expr *
 exprunarray(struct expr *e)
 {
-	if (e->decayed && e->base->type->kind == TYPEARRAY && e->base->type->u.array.byvalue)
+	if (e->decayed && e->base->type->kind == TYPEARRAY)
 		return e->base;
 	return NULL;
+}
+
+/* whether an array of type `from` can be copied to one of type `to`; qualifiers of the elements do not matter */
+bool
+arraycopies(struct type *to, struct type *from)
+{
+	if (to->incomplete || from->incomplete || (to->prop | from->prop) & PROPVM)
+		return false;
+	if (!typearraylensame(to, from))
+		return false;
+	if (to->base->kind == TYPEARRAY && from->base->kind == TYPEARRAY)
+		return arraycopies(to->base, from->base);
+	return typecompatible(to->base, from->base);
+}
+
+/* an array type without the qualifiers of its elements */
+static struct type *
+arrayunqual(struct type *t)
+{
+	struct type *n, *base;
+
+	base = t->base->kind == TYPEARRAY ? arrayunqual(t->base) : t->base;
+	if (base == t->base && !t->qual)
+		return t;
+	n = mkarraytype(base, QUALNONE, 0);
+	n->size = t->size;
+	n->align = t->align;
+	n->prop = t->prop;
+	n->incomplete = t->incomplete;
+	n->u.array.length = t->u.array.length;
+	return n;
+}
+
+static struct expr *slicedata(struct expr *);
+static struct expr *mkslice(struct scope *, struct expr *, struct expr *, struct expr *);
+
+/* the type of the slice that covers the array e, or NULL if it has none */
+static struct type *
+arrayslicetype(struct expr *arr)
+{
+	struct type *t;
+
+	t = arr->type;
+	if (!arr->lvalue || t->incomplete || t->prop & PROPVM || t->qual & ~QUALCONSTANT || t->base->incomplete)
+		return NULL;
+	return mkslicetype(t->base, t->qual);
 }
 
 /* a copy of an expression that refers to an object, which can be used independently of it */
@@ -182,7 +229,7 @@ mkunaryexpr(enum tokenkind op, struct expr *base)
 		Allow struct and union types even if they are not lvalues,
 		since we take their address when compiling member access.
 		*/
-		if (!base->lvalue && base->type->kind != TYPEFUNC && base->type->kind != TYPESTRUCT && base->type->kind != TYPEUNION && !(base->type->kind == TYPEARRAY && base->type->u.array.byvalue))
+		if (!base->lvalue && base->type->kind != TYPEFUNC && base->type->kind != TYPESTRUCT && base->type->kind != TYPEUNION && base->type->kind != TYPEARRAY)
 			error(&tok.loc, "'&' operand is not an lvalue or function designator");
 		if (base->kind == EXPRBITFIELD)
 			error(&tok.loc, "cannot take address of bit-field");
@@ -190,6 +237,7 @@ mkunaryexpr(enum tokenkind op, struct expr *base)
 		expr->op = op;
 		return expr;
 	case TMUL:
+		base = slicedata(base);
 		if (base->type->kind != TYPEPOINTER)
 			error(&tok.loc, "cannot dereference non-pointer");
 		if (base->kind == EXPRUNARY && base->op == TBAND && base->base->kind != EXPRSTRING && (base->base->lvalue || base->base->type->kind != TYPEARRAY)) {
@@ -250,9 +298,20 @@ assigncheck(struct expr *e, struct type *t)
 {
 	static char buf[256];
 	struct type *et;
+	struct expr *arr;
 
 	assignnote = NULL;
 	et = e->type;
+	arr = exprunarray(e);
+	/* a slice converts to the pointer to its elements */
+	if (t->kind == TYPEPOINTER && typeisslice(et))
+		et = et->u.structunion.members->type;
+	/* an array converts to the slice that covers it */
+	if (typeisslice(t) && arr) {
+		et = arrayslicetype(arr);
+		if (!et)
+			return "only an array object of known length converts to a slice";
+	}
 	switch (t->kind) {
 	case TYPEBOOL:
 		if (!(et->prop & PROPARITH) && et->kind != TYPEPOINTER && et->kind != TYPENULLPTR)
@@ -298,8 +357,7 @@ assigncheck(struct expr *e, struct type *t)
 		}
 		break;
 	case TYPEARRAY:
-		e = exprunarray(e);
-		if (!t->u.array.byvalue || !e || !typecompatible(t, e->type))
+		if (!arr || !arraycopies(t, arr->type))
 			return "assignment to array type must be from compatible array type";
 		break;
 	default:
@@ -331,7 +389,7 @@ exprassign(struct expr *e, struct type *t)
 		char *got, *want;
 
 		et = e->type;
-		if (t->kind == TYPEARRAY && exprunarray(e))
+		if (t->kind != TYPEPOINTER && exprunarray(e))
 			et = exprunarray(e)->type;
 		got = typespelling(et, QUALNONE);
 		want = typespelling(t, QUALNONE);
@@ -343,8 +401,13 @@ exprassign(struct expr *e, struct type *t)
 		return assignrecover(t);
 	}
 	switch (t->kind) {
+	case TYPEPOINTER:
+		e = slicedata(e);
+		break;
 	case TYPESTRUCT:
 	case TYPEUNION:
+		if (typeisslice(t) && exprunarray(e))
+			e = mkslice(NULL, e, NULL, NULL);
 		if (typecompatible(t, e->type))
 			break;
 		if (e->kind == EXPRCOMPOUND) {
@@ -433,8 +496,6 @@ mksizeofexpr(struct type *t) {
 
 	return e;
 }
-
-static struct expr *slicedata(struct expr *);
 
 static struct expr *
 mkbinaryexpr(struct location *loc, enum tokenkind op, struct expr *l, struct expr *r)
@@ -952,7 +1013,7 @@ primaryexpr(struct scope *s)
 	char *src, *end;
 	uint_least32_t chr;
 	unsigned long long val;
-	bool hexoct, ordinary, c5;
+	bool hexoct, ordinary;
 	int base, prefix;
 	struct type *hint;
 
@@ -964,14 +1025,11 @@ primaryexpr(struct scope *s)
 	}
 	switch (tok.kind) {
 	case TSTRINGLIT:
-		c5 = tok.c5;
 		e = mkexpr(EXPRSTRING, NULL, NULL);
 		t = stringconcat(&e->u.string, false);
 		e->type = mkarraytype(t, QUALNONE, e->u.string.size);
 		/* a string without a null terminator may be empty */
 		e->type->incomplete = false;
-		/* in C5 files, string literals are C5 arrays */
-		e->type->u.array.byvalue = c5;
 		e->lvalue = true;
 		e = decay(e);
 		break;
@@ -1065,8 +1123,16 @@ primaryexpr(struct scope *s)
 	default:
 		if (tok.kind >= TIDENT) {
 			d = scopegetdecl(s, tokenstr(tok.kind), 1);
-			if (!d)
-				error(&tok.loc, "undeclared identifier: %s", tokenstr(tok.kind));
+			if (!d) {
+				struct location idloc = tok.loc;
+				const char *id = tokenstr(tok.kind);
+
+				/* an undeclared name followed by another name was most likely meant as a type */
+				next();
+				if (tok.kind >= TIDENT)
+					error(&idloc, "unknown type name '%s'", id);
+				error(&idloc, "undeclared identifier: %s", id);
+			}
 			if (d->kind == DECLCONST && d->gen && d->gen->params[d->u.enumconst].kind == GENCONSTNESS)
 				error(&tok.loc, "constness parameter '%s' is not a value", d->name);
 			if (d->kind == DECLCONST && d->gen) {
@@ -1501,7 +1567,7 @@ argerror(const struct location *loc, struct callarg *args, size_t argi, const ch
 		snprintf(what, sizeof(what), "argument %zu", argi + 1);
 	}
 	at = arg->type;
-	if (pt->kind == TYPEARRAY && exprunarray(arg))
+	if (pt->kind != TYPEPOINTER && exprunarray(arg))
 		at = exprunarray(arg)->type;
 	softerror(loc, "%s%s%s%s has type '%s', but parameter%s%s%s has type '%s' (%s)",
 		what, fname ? " of call to '" : "", fname ? fname : "", fname ? "'" : "",
@@ -1510,6 +1576,32 @@ argerror(const struct location *loc, struct callarg *args, size_t argi, const ch
 		typespelling(pt, QUALNONE), err);
 	if (assignnote)
 		note(loc, "%s", assignnote);
+}
+
+/*
+The type of the argument a as it is matched against the parameter type
+pt to infer type arguments. An array is matched as an array, without
+the qualifiers of its elements, except against a pointer, where it is a
+pointer to its first element, and against a slice, where it is the
+slice that covers it. A slice is matched against a pointer as the
+pointer to its elements.
+*/
+static struct type *
+argtype(struct expr *a, struct type *pt)
+{
+	struct expr *arr;
+	struct type *t;
+
+	arr = exprunarray(a);
+	if (pt->kind == TYPEPOINTER)
+		return typeisslice(a->type) ? a->type->u.structunion.members->type : a->type;
+	if (!arr)
+		return a->type;
+	if (typeisslice(pt)) {
+		t = arrayslicetype(arr);
+		return t ? t : a->type;
+	}
+	return arrayunqual(arr->type);
 }
 
 /* a given that can be used for an implicit parameter */
@@ -1964,9 +2056,7 @@ mkcall(struct scope *s, struct expr *r, struct callarg *args, size_t nargs, stru
 				continue;
 			p = params[argparam[i]];
 			a = args[i].expr;
-			at = a->type;
-			if (p->type->kind == TYPEARRAY && exprunarray(a))
-				at = a->base->type;
+			at = argtype(a, p->type);
 			genscanconst(g, bind, p->type, at, 1);
 		}
 		for (i = 0; i < g->nparam; ++i) {
@@ -1984,9 +2074,7 @@ mkcall(struct scope *s, struct expr *r, struct callarg *args, size_t nargs, stru
 				continue;
 			p = params[argparam[i]];
 			a = args[i].expr;
-			at = a->type;
-			if (p->type->kind == TYPEARRAY && exprunarray(a))
-				at = a->base->type;
+			at = argtype(a, p->type);
 			if (!genunify(g, bind, p->type, p->qual, at, QUALNONE) && notinferred(p->type, g, bind))
 				error(&args[i].loc, "cannot infer type arguments of '%s' from argument %zu: it has type '%s', which is inconsistent with parameter type '%s' and the earlier arguments", fd->name, i + 1, typespelling(at, QUALNONE), typespelling(p->type, p->qual));
 		}
@@ -2325,6 +2413,8 @@ postfixexpr(struct scope *s, struct expr *r)
 			/* fallthrough */
 		case TARROW:
 			op = tok.kind;
+			if (op == TARROW)
+				r = slicedata(r);
 			if (r->type->kind != TYPEPOINTER)
 				error(&tok.loc, "'%s' operator must be applied to pointer to struct/union", tokenstr(op));
 			t = r->type->base;
@@ -2436,6 +2526,43 @@ unaryexpr(struct scope *s)
 			error(&tok.loc, "operator '!' must have scalar operand");
 		e = mkbinaryexpr(&tok.loc, TEQL, e, mkconstexpr(&typeint, 0));
 		break;
+	case T_COUNTOF:
+		/* the number of elements of an array (C2y) */
+		c5 = tok.c5;
+		next();
+		e = NULL;
+		if (consume(TLPAREN)) {
+			t = typename(s, NULL, NULL);
+			if (t) {
+				expect(TRPAREN, "after type name");
+			} else {
+				e = expr(s);
+				expect(TRPAREN, "after expression");
+				e = postfixexpr(s, e);
+			}
+		} else if (!c5) {
+			t = NULL;
+			e = unaryexpr(s);
+		} else {
+			error(&tok.loc, "expected '(' after 'countof'");
+		}
+		if (!t)
+			t = e->decayed ? e->base->type : e->type;
+		if (t->kind != TYPEARRAY)
+			error(&tok.loc, "countof operator applied to a type that is not an array: '%s'", typespelling(t, QUALNONE));
+		if (t->incomplete && !(t->prop & PROPDEPLEN))
+			error(&tok.loc, "countof operator applied to an array of unknown length");
+		if (t->prop & PROPDEPLEN && exprhasparamkind(t->u.array.length, false))
+			error(&tok.loc, "countof operator applied to an array whose length depends on an erased size parameter");
+		if (t->prop & PROPDEPLEN)
+			e = exprdup(t->u.array.length);
+		else if (t->u.array.length && t->u.array.length->kind == EXPRCONST)
+			e = mkconstexpr(&typeulong, t->u.array.length->u.constant.u);
+		else if (t->prop & PROPVM && !t->size)
+			e = mkbinaryexpr(&tok.loc, TDIV, mksizeofexpr(t), mksizeofexpr(t->base));
+		else
+			e = mkconstexpr(&typeulong, t->base->size ? t->size / t->base->size : 0);
+		break;
 	case TSIZEOF:
 	case TALIGNOF:
 	case T__ALIGNOF__:
@@ -2543,7 +2670,11 @@ done:
 		if (!typeconstvariant(e->type, ct))
 			error(&tok.loc, "cast to '%s' must be from a const variant of it, but the operand has type '%s'", typespelling(ct, QUALNONE), typespelling(e->type, QUALNONE));
 	} else if (ct && ct != &typevoid && !(e->type->prop & PROPSCALAR)) {
-		error(&tok.loc, "cast operand must have scalar type");
+		/* a slice converts to the pointer to its elements */
+		if (ct->kind == TYPEPOINTER && typeisslice(e->type))
+			e = slicedata(e);
+		else
+			error(&tok.loc, "cast operand must have scalar type");
 	}
 	*end = e;
 	return r;
@@ -2597,20 +2728,40 @@ binaryexpr(struct scope *s, struct expr *l, int i)
 	return l;
 }
 
+/*
+The array of type `at` that e points to the first element of, as an
+expression of array type. This is used in C5 files for operators whose
+result is one of their operands, where an array operand is not
+converted to a pointer as it is in C.
+*/
+static struct expr *
+rearray(struct expr *e, struct type *at)
+{
+	e = mkexpr(EXPRUNARY, at, mkexpr(EXPRCAST, mkpointertype(at, QUALNONE), e));
+	e->op = TMUL;
+	return decay(e);
+}
+
 struct expr *
 condexpr(struct scope *s)
 {
 	struct expr *e, *l, *r;
-	struct type *t, *lt, *rt;
+	struct type *t, *lt, *rt, *at;
 	enum typequal tq;
+	bool c5;
 
 	e = binaryexpr(s, NULL, 0);
+	c5 = tok.c5;
 	if (!consume(TQUESTION))
 		return e;
 	l = tok.kind == TCOLON ? e : expr(s);
 	expect(TCOLON, "in conditional expression");
 	r = condexpr(s);
 
+	/* in C5 files, the result of choosing between two arrays is an array */
+	at = NULL;
+	if (c5 && exprunarray(l) && exprunarray(r) && arraycopies(exprunarray(l)->type, exprunarray(r)->type) && typecompatible(l->type, r->type))
+		at = exprunarray(l)->type;
 	lt = l->type;
 	rt = r->type;
 	if (lt == rt) {
@@ -2643,12 +2794,17 @@ condexpr(struct scope *s)
 		}
 	}
 	e = eval(e);
-	if (e->kind == EXPRCONST && e->type->prop & PROPINT)
-		return exprconvert(e->u.constant.u ? l : r, t);
+	if (e->kind == EXPRCONST && e->type->prop & PROPINT) {
+		e = exprconvert(e->u.constant.u ? l : r, t);
+		/* in C files, the result is a pointer even if the chosen operand is an array */
+		if (!c5 && exprunarray(e))
+			e = mkexpr(EXPRCAST, t, e);
+		return e;
+	}
 	e = mkexpr(EXPRCOND, t, e);
 	e->u.cond.t = l;
 	e->u.cond.f = r;
-	return e;
+	return at ? rearray(e, at) : e;
 }
 
 /* an unnamed object of type t with the initializer list that follows */
@@ -2828,14 +2984,14 @@ assignexpr(struct scope *s)
 	default:
 		return l;
 	}
-	/* a C5 array is assigned as a whole */
+	/* an array is assigned as a whole */
 	arr = exprunarray(l);
 	if (arr) {
 		if (op)
 			error(&tok.loc, "invalid compound assignment to array");
 		l = arr;
 	}
-	if (l->qual & QUALCONSTANT)
+	if (l->qual & QUALCONSTANT || arr && arr->type->qual & QUALCONSTANT)
 		softerror(&tok.loc, "assignment to const qualified object");
 	else if (!l->lvalue)
 		softerror(&tok.loc, "left side of assignment expression is not an lvalue");
@@ -2872,17 +3028,23 @@ struct expr *
 expr(struct scope *s)
 {
 	struct expr *r, *e, **end;
+	bool c5;
 
 	end = &r;
+	c5 = false;
 	for (;;) {
 		e = assignexpr(s);
 		*end = e;
 		end = &e->next;
 		if (tok.kind != TCOMMA)
 			break;
+		c5 = tok.c5;
 		next();
 	}
 	if (!r->next)
 		return r;
+	/* in C5 files, the result is an array if the last operand is */
+	if (c5 && exprunarray(e))
+		return rearray(mkexpr(EXPRCOMMA, e->type, r), exprunarray(e)->type);
 	return mkexpr(EXPRCOMMA, e->type, r);
 }

@@ -1,1 +1,1 @@
-error: exists parameter 'D' cannot be marked '+'
+error: exists parameter 'D' cannot be marked 'covariant'

@@ -1,0 +1,1 @@
+error: 'Q' is not a constness parameter of this declaration, so the variance of 'T' cannot depend on it

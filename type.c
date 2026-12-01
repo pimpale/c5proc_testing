@@ -138,27 +138,25 @@ typerank(struct type *t)
 	return -1;
 }
 
-/* whether two array types are of the same kind and may have the same length */
+/* whether two array types may have the same length */
 bool
 typearraylensame(struct type *t1, struct type *t2)
 {
 	struct expr *e1, *e2;
 
-	if (t1->u.array.byvalue != t2->u.array.byvalue)
-		return false;
 	e1 = t1->u.array.length;
 	e2 = t2->u.array.length;
-	if (t1->u.array.byvalue) {
-		/* the length of a C5 array is always known, though it may depend on forall parameters */
-		if (e1 && e2)
-			return sizesame(e1, e2);
-		if ((t1->prop | t2->prop) & PROPDEPLEN)
-			return false;
-		return typedep(t1->base) || typedep(t2->base) || t1->size == t2->size;
-	}
-	if (t1->incomplete || t2->incomplete)
+	/* an array of unknown length is compatible with one of any length */
+	if (t1->incomplete && !(t1->prop & PROPDEPLEN) || t2->incomplete && !(t2->prop & PROPDEPLEN))
 		return true;
-	return !(e1 && e2 && e1->kind == EXPRCONST && e2->kind == EXPRCONST && e1->u.constant.u != e2->u.constant.u);
+	/* a length that depends on forall parameters must be the same expression */
+	if ((t1->prop | t2->prop) & PROPDEPLEN)
+		return e1 && e2 && sizesame(e1, e2);
+	if (e1 && e2 && e1->kind == EXPRCONST && e2->kind == EXPRCONST)
+		return e1->u.constant.u == e2->u.constant.u;
+	if ((t1->prop | t2->prop) & PROPVM)
+		return true;
+	return typedep(t1->base) || typedep(t2->base) || t1->size == t2->size;
 }
 
 bool
@@ -270,16 +268,20 @@ typecommonreal(struct type *t1, unsigned w1, struct type *t2, unsigned w2)
 	return NULL;
 }
 
-/* function parameter type adjustment (C11 6.7.6.3p7) */
+/*
+Function parameter type adjustment (C11 6.7.6.3p7). In C5 files, a
+parameter of array type is not adjusted: the array is passed by value.
+The exception is va_list, which is an array type on some targets and
+must refer to the caller's object.
+*/
 struct type *
-typeadjust(struct type *t, enum typequal *tq)
+typeadjust(struct type *t, enum typequal *tq, bool c5)
 {
 	enum typequal ptrqual;
 
 	switch (t->kind) {
 	case TYPEARRAY:
-		/* C5 arrays are passed by value */
-		if (t->u.array.byvalue)
+		if (c5 && t != targ->typevalist)
 			break;
 		ptrqual = t->u.array.ptrqual;
 		t = mkpointertype(t->base, *tq | t->qual);

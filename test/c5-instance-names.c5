@@ -1,0 +1,18 @@
+int printf(const char *, ...);
+mono forall<type T, size N, constness C>
+typeof(C T[N])* foo(typeof(C T[N])* in) {
+    return in;
+}
+enum Color { RED, GREEN };
+typedef enum { A, B, C } Anon;
+typedef union { int i; float f; } U;
+mono forall<type T> unsigned long sz(T *p) { return sizeof(T); }
+int main(void) {
+	struct { int x; int y; } pts[5] = {};
+	const int ci[5] = {};
+	auto r = foo(&pts);
+	auto q = foo(&ci);
+	enum Color col = RED; Anon an = A; U u = {}; int (*pa)[3] = nullptr; int (*fp)(int, char *) = nullptr; int *arr[2] = {};
+	printf(cn"%lu %lu %lu %lu %lu %lu %lu %lu\n", sizeof(*r), sizeof(*q), sz(&col), sz(&an), sz(&u), sz(&pa), sz(&fp), sz(&arr));
+	return 0;
+}

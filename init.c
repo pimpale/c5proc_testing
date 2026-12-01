@@ -458,7 +458,7 @@ parseinit(struct scope *s, struct type *t)
 {
 	struct initparser p;
 	struct expr *expr;
-	struct type *base;
+	struct type *base, *want;
 	struct bitfield bits;
 	struct init *new;
 	struct location loc;
@@ -511,8 +511,17 @@ parseinit(struct scope *s, struct type *t)
 			exprexpect(t);
 		loc = tok.loc;
 		expr = assignexpr(s);
+		/*
+		The outermost aggregate that a struct or union value was
+		written for but does not have the type of. The value may
+		still be for its first subobject, but if it reaches a
+		scalar, that is the type to report.
+		*/
+		want = NULL;
 		for (;;) {
 			t = p.sub->type;
+			if (!want && (t->kind == TYPESTRUCT || t->kind == TYPEUNION || t->kind == TYPEARRAY) && (expr->type->kind == TYPESTRUCT || expr->type->kind == TYPEUNION))
+				want = t;
 			switch (t->kind) {
 			case TYPEARRAY:
 				/* a C5 array can be initialized with another */
@@ -555,6 +564,8 @@ parseinit(struct scope *s, struct type *t)
 				goto add;
 			default:  /* scalar type */
 				assert(t->prop & PROPSCALAR);
+				if (want && (expr->type->kind == TYPESTRUCT || expr->type->kind == TYPEUNION))
+					error(&loc, "value has type '%s', but type '%s' is expected", typespelling(expr->type, QUALNONE), typespelling(want, QUALNONE));
 				expr = exprassign(expr, exmember(&p, t, expr));
 				goto add;
 			}

@@ -1,1 +1,2 @@
-error: argument 1 of call to 'swap_ptrs' has type 'int**', but parameter 'a' has type 'const int**' (pointed-to types are const variants that do not convert; a pointer converts only to a pointer to const of a type its target converts to)
+error: argument 1 of call to 'swap_ptrs' has type 'int**', but parameter 'a' has type 'const int**' (the types are const variants, but do not convert)
+note: 'int**' does not convert to 'const int**': the pointed-to type differs, and could be written through the result; only a pointer to const converts this way

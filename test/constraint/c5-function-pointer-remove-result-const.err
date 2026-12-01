@@ -1,1 +1,2 @@
-error: function types are const variants that do not convert; a function converts only to one whose parameters convert to its own, and which returns what its own result converts to
+error: value has type 'const int*(*)(int*)', but type 'int*(*)(int*)' is expected (the types are const variants, but do not convert)
+note: 'const int*(int*)' does not convert to 'int*(int*)': the result would have to convert from 'const int*' to 'int*'

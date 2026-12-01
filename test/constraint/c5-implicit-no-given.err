@@ -1,1 +1,1 @@
-error: no given found for implicit parameter 'scale' of 'f'
+error: no given of type 'long' found for implicit parameter 'scale' of 'f'

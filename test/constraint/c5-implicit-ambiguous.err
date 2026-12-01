@@ -1,1 +1,1 @@
-error: ambiguous givens for implicit parameter 'scale' of 'f': 'y' and 'x'
+error: ambiguous givens of type 'long' for implicit parameter 'scale' of 'f': 'y' and 'x'

@@ -1,0 +1,6 @@
+forall<type T> exists<constness C, type E> struct Drop { C E* env; void (*drop)(T* val, C E* env); };
+forall<type T> struct Vec { T *pData; unsigned long len; };
+mono forall<type T> void vec_delete(Vec<T> *vec, implicit const Drop<T>* drop_vt) { }
+mono forall<type T> given Drop<Vec<T>> DERIVED_DROP_VEC(const Drop<T>* inner_vt) { return { .env = inner_vt, .drop = vec_delete<T> }; }
+forall<type T> void drop(T* val, implicit const Drop<T>* drop_vt);
+void f(Vec<slice<mut, unsigned char>> *v, Vec<Vec<int>> *w) { drop(w); }

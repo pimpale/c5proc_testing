@@ -1654,6 +1654,8 @@ decl(struct scope *s, struct funcctx *fc, struct stmt ***end)
 		return true;
 	/* names are looked up in ls, which contains the forall parameters, but declared in s */
 	ls = s;
+	if (!fc)
+		genspelling(NULL);
 	gen = NULL;
 	exgen = NULL;
 	switch (tok.kind) {
@@ -1665,6 +1667,7 @@ decl(struct scope *s, struct funcctx *fc, struct stmt ***end)
 			error(&tok.loc, "polymorphic declarations must be at file scope");
 		ls = mkscope(s);
 		gen = genparams(ls, &exgen);
+		genspelling(gen);
 		pendinggen = gen;
 		pendingexists = exgen;
 		pendinggenscope = s;

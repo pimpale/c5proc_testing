@@ -1,1 +1,3 @@
 error: resolving implicit parameter 'a' of 'mkb' with given function 'mka' does not terminate
+note: given function 'mkb' is called for implicit parameter 'b' of 'mka', of type 'const B*'
+note: given function 'mka' is called for implicit parameter 'a' of 'f', of type 'const A*'

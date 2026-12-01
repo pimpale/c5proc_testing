@@ -1,1 +1,1 @@
-error: assignment to struct type must be from compatible type
+error: value has type 'slice<mut, int>', but type 'slice<mut, long>' is expected (assignment to struct type must be from compatible type)

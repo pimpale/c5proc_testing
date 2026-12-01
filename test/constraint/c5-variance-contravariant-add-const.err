@@ -1,1 +1,2 @@
-error: const variants of a struct or union convert only as the '+' and '-' markers on its parameters allow
+error: value has type 'Bar<mut>', but type 'Bar<const>' is expected (the types are const variants, but do not convert)
+note: 'Bar<mut>' does not convert to 'Bar<const>': parameter 'C' of 'Bar' is marked '-', so it only converts from const to mut

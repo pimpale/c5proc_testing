@@ -248,11 +248,53 @@ warning(enum warnkind kind, const struct location *loc, const char *fmt, ...)
 	}
 }
 
+/* where the last error that was recovered from with a guess is */
+static const char *guessfile;
+static size_t guessline;
+
+/* with no location, the next error is reported wherever it is */
+void
+errorguess(const struct location *loc)
+{
+	guessfile = loc ? loc->file : NULL;
+	guessline = loc ? loc->line : 0;
+}
+
+/* whether an error at loc may be a consequence of a wrong guess */
+static bool
+afterguess(const struct location *loc)
+{
+	return guessfile && loc->line == guessline && strcmp(loc->file, guessfile) == 0;
+}
+
+bool
+errorguessed(const struct location *loc)
+{
+	return afterguess(loc);
+}
+
+void
+note(const struct location *loc, const char *fmt, ...)
+{
+	va_list ap;
+
+	if (afterguess(loc))
+		return;
+	diagloc(loc);
+	fputs("note: ", stderr);
+	va_start(ap, fmt);
+	vfprintf(stderr, fmt, ap);
+	va_end(ap);
+	putc('\n', stderr);
+}
+
 void
 softerror(const struct location *loc, const char *fmt, ...)
 {
 	va_list ap;
 
+	if (afterguess(loc))
+		return;
 	diagloc(loc);
 	fputs("error: ", stderr);
 	va_start(ap, fmt);
@@ -272,6 +314,9 @@ error(const struct location *loc, const char *fmt, ...)
 {
 	va_list ap;
 
+	/* the error that led here has been reported */
+	if (afterguess(loc))
+		exit(1);
 	diagloc(loc);
 	fputs("error: ", stderr);
 	va_start(ap, fmt);

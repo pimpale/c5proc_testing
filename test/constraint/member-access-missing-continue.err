@@ -1,0 +1,14 @@
+error: struct has no member named 'len'
+note: did you mean 'length'?
+error: struct has no member named 'dat'
+note: did you mean 'data'?
+error: struct has no member named 'len'
+error: struct has no member named 'cuont'
+note: did you mean 'count'?
+error: struct has no member named 'zzz'
+error: struct has no member named 'len'
+note: did you mean 'length'?
+error: struct has no member named 'nope'
+error: value has type 'unsigned long', but type 'int*' is expected (assignment to pointer must be from pointer or null pointer constant)
+error: argument 1 of call to 'g' has type 'unsigned char*', but parameter 'p' has type 'const char*' (base types of pointer assignment must be compatible or void)
+error: struct has no member named 'b'

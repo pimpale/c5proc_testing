@@ -447,6 +447,17 @@ well. The caller must recover with something later checks can use;
 no code is generated once an error has been reported.
 */
 void softerror(const struct location *, const char *, ...);
+/* add a note to the error just reported */
+void note(const struct location *, const char *, ...);
+/*
+Called after reporting an error that is recovered from with a guess
+at what was meant, such as the type of a member that does not exist.
+Further errors on the same line are likely to be consequences of the
+guess being wrong, so they are not reported.
+*/
+void errorguess(const struct location *);
+/* whether an error at this location would not be reported, for that reason */
+bool errorguessed(const struct location *);
 /*
 Warnings, which are each controlled by name with -W<name> and
 -Wno-<name>, and can be made errors with -Werror or -Werror=<name>.
@@ -587,6 +598,7 @@ bool typehasconstparam(struct type *, struct generic *, size_t);
 void genvariancecheck(struct generic *);
 bool typeconstvariant(struct type *, struct type *);
 bool typeconstconv(struct type *, struct type *);
+const char *typeconvnote(struct type *, struct type *);
 struct type *typeeraseconst(struct type *);
 struct genarg *genargs(struct scope *, struct generic *, bool);
 struct genarg *genidentity(struct generic *);
@@ -602,6 +614,7 @@ struct generic *genfresh(struct generic *, struct genarg **);
 size_t typecomplexity(struct type *);
 size_t typeoccurs(struct type *, struct type *);
 char *typespelling(struct type *, enum typequal);
+void genspelling(struct generic *);
 
 /* state of a two-way unification (see unify) */
 struct unifier {

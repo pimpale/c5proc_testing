@@ -1,1 +1,1 @@
-error: assignment to pointer discards qualifiers
+error: value has type '?const1 int*', but type 'int*' is expected (assignment to pointer discards qualifiers)

@@ -1,1 +1,2 @@
-error: pointed-to types are const variants that do not convert; a pointer converts only to a pointer to const of a type its target converts to
+error: value has type 'Foo<mut>*', but type 'Foo<const>*' is expected (the types are const variants, but do not convert)
+note: 'Foo<mut>*' does not convert to 'Foo<const>*': the pointed-to type differs, and could be written through the result; only a pointer to const converts this way

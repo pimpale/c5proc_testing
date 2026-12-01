@@ -1,1 +1,1 @@
-error: assignment to pointer discards qualifiers
+error: value has type 'C char*', but type 'char*' is expected (assignment to pointer discards qualifiers)

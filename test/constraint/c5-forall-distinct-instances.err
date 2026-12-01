@@ -1,1 +1,1 @@
-error: assignment to struct type must be from compatible type
+error: value has type 'Add<double>', but type 'Add<int>' is expected (assignment to struct type must be from compatible type)

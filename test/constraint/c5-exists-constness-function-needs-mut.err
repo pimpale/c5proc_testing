@@ -1,1 +1,2 @@
-error: function types are const variants that do not convert; a function converts only to one whose parameters convert to its own, and which returns what its own result converts to
+error: value has type 'void(*)(int*)', but type 'void(*)(const int*)' is expected (the types are const variants, but do not convert)
+note: 'void(int*)' does not convert to 'void(const int*)': parameter 1 would have to convert from 'const int*' to 'int*'

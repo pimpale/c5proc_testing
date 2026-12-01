@@ -5,8 +5,6 @@ they are otherwise only available with their reserved spellings.
 #ifndef C5_H
 #define C5_H
 
-#define array    _Array
-#define defer    _Defer
 #define erased   _Erased
 #define exists   _Exists
 #define forall   _Forall
@@ -14,5 +12,8 @@ they are otherwise only available with their reserved spellings.
 #define implicit _Implicit
 #define mono     _Mono
 #define slice    _Slice
+
+typedef array _Array;
+typedef slice _Slice;
 
 #endif

@@ -405,9 +405,9 @@ Foo<const> constfoo = { .elem = mutfoo.elem };
 ```
 But as structs get more complex, this quickly gets annoying. We want a way to turn a `Foo<mut>` into a `Foo<const>` cleanly.
 
-In order to facilitate this, we can mark Foo's constness parameter as **covariant** using the `+` operator before the parameter: IE, any value of `Foo<mut>` can be converted to a `Foo<const>`:
+In order to facilitate this, we can mark Foo's constness parameter as **covariant**, IE, any value of `Foo<mut>` can be converted to a `Foo<const>`:
 ```C5
-forall<constness +C>
+forall<covariant constness C>
 struct Foo {
     C int* elem;
 };
@@ -420,7 +420,7 @@ vec_push(&myvec, m);
 
 There is another case though: **contravariance**:
 ```C5
-forall<constness C>
+forall<contravariant constness C>
 struct Bar {
     int (*func)(C int* param);
 };
@@ -428,9 +428,9 @@ struct Bar {
 Vec<Bar<mut>> myvec2;
 ```
 Here, `Bar<mut>` is actually less strict than `Bar<const>`, in the sense that any `Bar<const>` can be treated as a `Bar<mut>` without causing problems, for the same reason as in the second case in the above section.
-So, we should want a way to automatically convert `Bar<const>` to `Bar<mut>`. This is accomplished in C5 with the `-` operator.
+So, we should want a way to automatically convert `Bar<const>` to `Bar<mut>`. This is accomplished in C5 with the `contravariant` qualifier.
 ```C5
-forall<constness -C>
+forall<contravariant constness C>
 struct Bar {
     int (*func)(C int* param);
 };
@@ -443,7 +443,7 @@ vec_push(&myvec2, c);
 
 But it's not just constness parameters that permit subtyping, but also type variables:
 ```C5
-forall<type +T>
+forall<covariant type T>
 struct View {
     const T* data;
     size_t len;
@@ -457,7 +457,7 @@ View<Foo<const>> cs = ms;
 and
 
 ```C5
-forall<type -T>
+forall<contravariant type T>
 struct Show {
     void (*show)(const T* item);
 };
@@ -467,7 +467,7 @@ Show<Foo<const>> sc = { &show_const_foo };
 Show<Foo<mut>> sm = sc;
 ```
 
-The `+` and `-` modifiers are not permitted on `exists` clauses, or in `forall` clauses on variables or functions. They are also not permitted on `size` parameters anywhere.
+The `covariant` and `contravariant` modifiers are not permitted on `exists` clauses, or in `forall` clauses on variables or functions. They are also not permitted on `size` parameters anywhere.
 
 
 Pointers to structs can convert too, but only to pointers to const of the converted struct. This prevents soundness issues. A legal conversion can be:
@@ -482,36 +482,56 @@ b2->elem = &some_const_int;  // allowed through Foo<const>
 *a->elem = 5;                // writes a const int through Foo<mut>
 ```
 
-When a parameter lacks either a `+` or `-` modifier, it is regarded as invariant, and cannot be converted one way or another. 
+Finally, we must revisit the Vec struct. One annoying thing with the current structure is that we cannot automatically convert a `Vec<Vec<Foo<mut>>>` to a `Vec<Vec<Foo<const>>>`. 
 
-However, both `+` and `-` marked type or constness parameters have restrictions on their uses. First we need to define some terminology:
+This is because `Vec` contains a mutable pointer. Thus, T, the type within the vector, cannot be covariant.
+
+We can change that if we structure vec as so:
+```C5
+forall<covariant constness C, covariant(C) constness T>
+struct Vec {
+    C T* data;
+    size_t len;
+}
+```
+Now, T is covariant, but only if C is `const`. The parentheses around C declare that T's covariance depend's on C being const. 
+
+Let's sum up the rules:
+
+When a parameter lacks either a `covariant` or `contravariant` modifier, it is regarded as invariant, and cannot be converted one way or another. 
+
+However, both `covariant` and `contravariant` marked type or constness parameters have restrictions on their uses. First we need to define some terminology:
 * Positive (covariant) positions are: a struct member's type or qualifier, the pointee of a pointer to const (eg, T is in covariant position in `const T* elem;`), or a function pointer's return type.
+    * In structs, there are some limited exceptions. Specifically, it is permissible for the constness of the elem to be generic (eg, `C T* elem;`). Then it is permissible to have T be covariant, but only if the covariant qualifier mentions `C` in its argument list.
 * Negative (contravariant) positions are: a function pointer's parameter types.
 * Zero (invariant) positions are: the pointee of a pointer to mut (eg T in `T* elem;`).
 * An argument to a substruct acts as if it is in the position of that substruct's parameter declaration.
-   * Eg, if the substruct parameter is declared with `+`, it is in a positive position, and so on for negative and zero.
+    * Eg, if the substruct parameter is declared with `covariant`, it is in a positive position, and so on for negative and zero.
 * We use the term `substruct` for a parameterized struct that is instantiated within the struct. This substruct can appear in any location where a type is valid.
 
 Matching at a high level is like multiplying the signs of the positions. The sign of the parameter you use must match the product of the positions.
 
 An example:
 ```C5
-forall<constness +C> struct Foo { C int* elem; };
-forall<constness -C> struct Bar  { int (*func)(C int* param); };
-forall<type +T>      struct View { const T* data; size_t len; };
-forall<type T>       struct Vec  { T* data; size_t len; };
-forall<type -T>      struct Show { void (*show)(const T* item); };
+forall<covariant     constness C> struct Foo { C int* elem; };
+forall<contravariant constness C> struct Bar  { int (*func)(C int* param); };
 
-forall<constness +C>
-struct Doc {
+forall<                       covariant     type T> struct View { const T* data; size_t len; };
+forall<                       contravariant type T> struct Show { void (*show)(const T* item); };
+forall<                                     type T> struct Vec1 { T* data; size_t len; };
+forall<covariant constness C, covariant(C)  type T> struct Vec2 { C T* data; size_t len }; 
+
+
+forall<covariant constness C, covariant type T>
+struct Example {
     // + arg in + position
     View<Foo<C>> items;    // ok
-
-    Vec<Foo<C>>  scratch;  // error: C is in an invariant position
-    Show<Foo<C>> printer;  // error: C is in a contravariant position
-
     // - arg in a - position (cancels out)
     Show<Bar<C>> thing;    // ok
+
+    Vec1<Foo<C>>  scratch;  // error: C is in an invariant position
+    Show<Foo<C>> printer;  // error: C is in a contravariant position
+    Vec2<C, Foo<C>> realscratch; // ok
 };
 ```
 
@@ -533,11 +553,12 @@ Foo<mut> m3 = (Foo<const>)c;
 ### The Array and Slice types
 
 C5 has three different kinds of entities that may be indexed with []:
-1. Classical C arrays: declared as `int x[5];`. These undergo decay in parameters, as before.
-2. Proper array types declared as `array<int, 5> x;`. These can be passed and returned by value, like arrays in structs.
-3. Finally, a slice type written as `slice<mut, int>`. Under the hood, it is a two element struct, with a pointer (`data`), followed by a `size_t` length field (`length`). The pointee may be mut or const.
+1. Classical C arrays: declared as `int x[5];`. In C-compatible mode, these undergo type adjustment in function parameters. In C-incompatible mode, these do not undergo type adjustment. Instead, they are passed and returned by value. 
+3. Finally, a slice type written as `[int]* x`. Under the hood, it is a two element struct, with a pointer (`data`), followed by a `size_t` length field (`length`). The pointee may be mut or const. If const it is written as `const [int]* x;`.
 
-#### C5 Arrays
+#### Arrays in C5
+
+
 
 C5 arrays also decay to pointers for indexing purposes. The only difference is that they do not undergo parameter adjustment when listed in function parameters or return types. Thus, they can be passed and returned by value.
 Similarly, they are copied by value if doing `x = y`. 
@@ -545,24 +566,24 @@ Similarly, they are copied by value if doing `x = y`.
 However, they do decay if passed to a function accepting a pointer.
 
 #### C5 Slices
-The `slice` data structure effectively is defined as:
+Slices are essentially just structs that are effectively defined as:
 ```C5
-forall<constness +C, type T>
+forall<covariant constness C, covariant(C) type T>
 struct slice {
     C T* data;
     size_t length;
 };
 ```
 
-The primary purpose of the slice is to enable syntax sugar around dynamic slicing. It is explicitly a view of the data. Thus, passing it by value only passes the underlying array by reference.
+The primary purpose of the slice is to enable syntax sugar around slicing. It is explicitly a view of the data. Thus, passing it by value only passes the underlying array by reference.
 It also can basically replace the null terminated string in most contexts. 
 You should use unicode functions where needed though, as chars are not code points.
-A slice's length can be accessed via .length, and the underlying data pointer via .data.
-Pointer arithmetic and indexing on a slice works as if on the .data component (specifically, `[]`, `+`, `-`). However, dereferencing does not work.
+A slice's length can be accessed via the C29 `countof` and the underlying data pointer via pointer decay.
+Pointer arithmetic and indexing on a slice works as if on the .data component (specifically, `[]`, `+`, `-`).
 
 Slices cannot be initialized via array initializer syntax though, as this conflicts with their struct based nature: 
 ```C5
-slice<mut, int> x = {0}; // not a slice of [0]! Instead, a null slice (null ptr, 0 length)
+[int]* x = {0}; // not a slice of [0]! Instead, a null slice (null ptr, 0 length)
 ```
 
 A slice can be created explicitly via struct construction, or through slicing:
@@ -573,11 +594,27 @@ Slice ranges are inclusive. This is the same syntax used in C29 case ranges.
 
 The actual way to get a slice of [0] is:
 ```C5
-array<int, 1> y = { 0 };
-slice<mut, int> x = y[...];
+int[] y = { 0 };
+int[...] x = y[...];
 ```
 
-slice does not have any special conversions beyond the const-conversions that are possible for all structs.
+The members names of the slice struct cannot be written (ie, you cannot directly do .data or .size) but the ordering and types are defined such that you can destructure and structure them positionally.
+
+##### Syntax of Slice
+The slice struct has relatively odd syntax sugar. Essentially, it only appears where a [T] is behind a pointer.
+The type of that expression is not a pointer (as would be the case for any other type) but rather a slice struct.
+However, unlike rust, [T] is not a valid type in any other setting. 
+
+To give some examples:
+```C5
+typedef [int] SlicePointee; // illegal
+typedef [int]* Slice; // legal
+
+const [int]* myslice; // slice of a bunch of const ints (legal due to the qualifier being applied to the pointee)
+[int]* const myslice2; // const slice to a bunch of mut ints. 
+
+[int]* x, y; // illegal: y has unpermitted type [int]. 
+```
 
 ### String Literals
 
@@ -602,7 +639,7 @@ Additionally, in C-incompatible mode, all strings (both pascal and c) are in UTF
 char x[2] = "a";
 char y[1] = p"a";
 // c incompatible mode
-array<unsigned char, 1> x = "a";
+[unsigned char, 1] x = "a";
 ```
 
 One footgun here is that in C-incompatible mode, things like `puts("hi")` will read past the end of the string (although it can warn or error due to the encoding mismatch), since there is no null terminator. It is necessary to prefix them: `puts(cn"hi")`. It is generally recommended to use the C5 standard library primitives instead.
@@ -790,8 +827,8 @@ Each parameter must be one of `type`, `size`, or `constness`.
 
 Note that `constness` will always be erased, even if `mono` is applied. 
 
-A `<` following an identifier opens an argument list only if that identifier names a `forall` entity in the current scope, or is one of the keywords `array` and `slice`; otherwise it is the less-than operator.
-Inside an argument list, a `>>` token closes two lists, so `Vec<Vec<int>>` is valid. A `size` argument that contains a top-level comparison, bitwise, logical, or conditional operator must be parenthesized, e.g. `array<int, (N > 4 ? 8 : 4)>`.
+A `<` following an identifier opens an argument list only if that identifier names a `forall` entity in the current scope, otherwise it is the less-than operator.
+Inside an argument list, a `>>` token closes two lists, so `Vec<Vec<int>>` is valid. A `size` argument that contains a top-level comparison, bitwise, logical, or conditional operator must be parenthesized, e.g. `Array<int, (N > 4 ? 8 : 4)>`.
 * This also applies to top level `>`, `<`, `>>`, `<<` `==`, `&`, `|`, `&&`, and `?:`.
 
 
@@ -921,7 +958,7 @@ It has a canonical name:
 Eg, if we have:
 ```C5
 mono forall<type T, size N, constness C>
-C array<T, N>* foo(C array<T, N>* in) {
+C [T; N]* foo(C [T; N]* in) {
     return in;
 }
 ```
@@ -978,6 +1015,13 @@ You can do:
 ```C
 #include <c5.h>
 ```
-to be able to use the reserved keywords, as well as `defer`. (These keywords work in C-incompatible mode as well, in case you included c5.h in C-compatible mode).
+to be able to use the reserved keywords. (These keywords work in C-incompatible mode as well, in case you included c5.h in C-compatible mode).
 
 `sizeof` does not require parentheses here.
+
+`defer` and `countof` in C-compatible mode are controlled by the:
+```C
+#include <stddefer.h>
+#include <stdcountof.h>
+```
+header inclusions.

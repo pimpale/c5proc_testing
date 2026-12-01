@@ -9,7 +9,7 @@
 # conflict with the qbe package.
 
 pkgname=c5proc
-pkgver=r30.fa0ea92
+pkgver=r31.bace311.q330c481.d9f69a03
 pkgrel=1
 pkgdesc='C5 compiler (cproc with structured polymorphism), using a QBE fork with COMDAT support'
 arch=('x86_64')
@@ -22,8 +22,21 @@ source=()
 
 _c5dir=$(realpath "${startdir:-.}/../..")
 
+# The version names everything the package is built from: the commit of this
+# repository, the commit of the QBE submodule, and, since uncommitted changes
+# are built too, a hash of those. A build of different sources then never has
+# the version of an existing package, which makepkg would not build again.
 pkgver() {
-	printf 'r%s.%s' "$(git -C "$_c5dir" rev-list --count HEAD)" "$(git -C "$_c5dir" rev-parse --short HEAD)"
+	local changes
+	changes=$(
+		cd "$_c5dir"
+		git diff HEAD --ignore-submodules=all -- . ':(exclude)packaging/arch/PKGBUILD'
+		git ls-files --others --exclude-standard -z | xargs -0 -r sha1sum
+		git -C qbe diff HEAD
+		git -C qbe ls-files --others --exclude-standard -z | (cd qbe && xargs -0 -r sha1sum)
+	)
+	printf 'r%s.%s.q%s' "$(git -C "$_c5dir" rev-list --count HEAD)" "$(git -C "$_c5dir" rev-parse --short HEAD)" "$(git -C "$_c5dir/qbe" rev-parse --short HEAD)"
+	[ -z "$changes" ] || printf '.d%s' "$(printf '%s' "$changes" | sha1sum | cut -c1-7)"
 }
 
 prepare() {

@@ -237,9 +237,13 @@ nullpointer(struct expr *e)
 	return e->u.constant.u == 0;
 }
 
+/* for an assignment between const variants that do not convert, which part of the types prevents it */
+static const char *assignnote;
+
 /*
 Check that e can be assigned to an object of type t. If it can't,
-return a description of the violated constraint.
+return a description of the violated constraint, and set assignnote
+if there is more to say.
 */
 static const char *
 assigncheck(struct expr *e, struct type *t)
@@ -247,6 +251,7 @@ assigncheck(struct expr *e, struct type *t)
 	static char buf[256];
 	struct type *et;
 
+	assignnote = NULL;
 	et = e->type;
 	switch (t->kind) {
 	case TYPEBOOL:
@@ -266,9 +271,8 @@ assigncheck(struct expr *e, struct type *t)
 				return "assignment to pointer discards qualifiers";
 			if (typeconstconv(et, t))
 				break;
-			if (t->base->kind == TYPEFUNC)
-				return "function types are const variants that do not convert; a function converts only to one whose parameters convert to its own, and which returns what its own result converts to";
-			return "pointed-to types are const variants that do not convert; a pointer converts only to a pointer to const of a type its target converts to";
+			assignnote = typeconvnote(et, t);
+			return "the types are const variants, but do not convert";
 		}
 		if (!qualsubset(et->qual, t->qual))
 			return "assignment to pointer discards qualifiers";
@@ -282,8 +286,10 @@ assigncheck(struct expr *e, struct type *t)
 		/* an instance converts to a const variant as the markers of its parameters allow */
 		if (typecompatible(t, et) || typeconstconv(et, t))
 			break;
-		if (typeconstvariant(t, et))
-			return "const variants of a struct or union convert only as the '+' and '-' markers on its parameters allow";
+		if (typeconstvariant(t, et)) {
+			assignnote = typeconvnote(et, t);
+			return "the types are const variants, but do not convert";
+		}
 		return t->kind == TYPEUNION ? "assignment to union type must be from compatible type" : "assignment to struct type must be from compatible type";
 	case TYPEPARAM:
 		if (t != et) {
@@ -321,7 +327,19 @@ exprassign(struct expr *e, struct type *t)
 
 	err = assigncheck(e, t);
 	if (err) {
-		softerror(&tok.loc, "%s", err);
+		struct type *et;
+		char *got, *want;
+
+		et = e->type;
+		if (t->kind == TYPEARRAY && exprunarray(e))
+			et = exprunarray(e)->type;
+		got = typespelling(et, QUALNONE);
+		want = typespelling(t, QUALNONE);
+		softerror(&tok.loc, "value has type '%s', but type '%s' is expected (%s)", got, want, err);
+		free(got);
+		free(want);
+		if (assignnote)
+			note(&tok.loc, "%s", assignnote);
 		return assignrecover(t);
 	}
 	switch (t->kind) {
@@ -1259,6 +1277,68 @@ exprmember(struct expr *obj, struct type *t, struct member *m, unsigned long lon
 	return mkmemberexpr(mkunaryexpr(TBAND, obj), t, m, offset, lvalue, exargs);
 }
 
+/* number of single-character edits that turn the string a into b */
+static size_t
+editdistance(const char *a, const char *b)
+{
+	size_t la, lb, i, j, prev, tmp, *row, d;
+
+	la = strlen(a);
+	lb = strlen(b);
+	row = xreallocarray(NULL, lb + 1, sizeof(*row));
+	for (j = 0; j <= lb; ++j)
+		row[j] = j;
+	for (i = 1; i <= la; ++i) {
+		prev = row[0];
+		row[0] = i;
+		for (j = 1; j <= lb; ++j) {
+			tmp = row[j];
+			d = prev + (a[i - 1] != b[j - 1]);
+			if (row[j] + 1 < d)
+				d = row[j] + 1;
+			if (row[j - 1] + 1 < d)
+				d = row[j - 1] + 1;
+			row[j] = d;
+			prev = tmp;
+		}
+	}
+	d = row[lb];
+	free(row);
+	return d;
+}
+
+/* the member of t that `name` is most likely a misspelling or abbreviation of, if any */
+static struct member *
+similarmember(struct type *t, const char *name)
+{
+	struct member *m, *best;
+	size_t d, bestd, len, mlen;
+
+	best = NULL;
+	bestd = -1;
+	len = strlen(name);
+	for (m = t->u.structunion.members; m; m = m->next) {
+		if (!m->name)
+			continue;
+		mlen = strlen(m->name);
+		if ((len < mlen ? len : mlen) >= 2 && strncmp(m->name, name, len < mlen ? len : mlen) == 0) {
+			/* one is the start of the other */
+			d = 0;
+		} else {
+			/* the shorter the name, the fewer edits are plausible */
+			d = editdistance(name, m->name);
+			if (d > (len < 3 ? 0 : len < 5 ? 1 : 2))
+				continue;
+			++d;
+		}
+		if (d < bestd) {
+			best = m;
+			bestd = d;
+		}
+	}
+	return best;
+}
+
 /* the data pointer of a slice, or e itself if it is not a slice */
 static struct expr *
 slicedata(struct expr *e)
@@ -1428,6 +1508,8 @@ argerror(const struct location *loc, struct callarg *args, size_t argi, const ch
 		typespelling(at, QUALNONE),
 		p->name ? " '" : "", p->name ? p->name : "", p->name ? "'" : "",
 		typespelling(pt, QUALNONE), err);
+	if (assignnote)
+		note(loc, "%s", assignnote);
 }
 
 /* a given that can be used for an implicit parameter */
@@ -1658,9 +1740,42 @@ givenbeats(struct decl *c, struct decl *other)
 	return typeconstconv(ot, ct) && !typeconstconv(ct, ot);
 }
 
+/* the spelling of the type wanted for an implicit parameter of type pt, with the type arguments of the call that are known so far */
+static char *
+wantedtype(struct generic *g, struct genarg *bind, struct type *pt)
+{
+	enum typequal q;
+
+	q = QUALNONE;
+	if (g)
+		pt = genpartial(g, bind, pt, &q);
+	return typespelling(pt, q);
+}
+
 /* the types that are being resolved from given functions, to detect premises that never terminate */
 static struct type *goals[32];
 static size_t ngoals;
+
+/* for each of them, the implicit parameter it is for, and the given function called for it */
+static struct {
+	const char *param, *func, *given;
+	char *type;
+} goalinfo[32];
+static void (*outernotes)(void);
+
+/* explain which implicit parameters led to an error in resolving a premise of a given function */
+static void
+givennotes(void)
+{
+	size_t i;
+
+	for (i = ngoals; i > 0; --i) {
+		note(&tok.loc, "given function '%s' is called for implicit parameter '%s' of '%s', of type '%s'",
+			goalinfo[i - 1].given, goalinfo[i - 1].param, goalinfo[i - 1].func, goalinfo[i - 1].type);
+	}
+	if (outernotes)
+		outernotes();
+}
 
 /*
 Find the given for an implicit parameter of type pt: the one in the
@@ -1691,7 +1806,7 @@ resolvegiven(struct scope *s, struct generic *g, struct genarg *bind, struct typ
 			break;
 	}
 	if (!cands.len)
-		error(&tok.loc, "no given found for implicit parameter '%s' of '%s'", param, func);
+		error(&tok.loc, "no given of type '%s' found for implicit parameter '%s' of '%s'", wantedtype(g, bind, pt), param, func);
 	best = NULL;
 	arrayforeach(&cands, c) {
 		arrayforeach(&cands, other) {
@@ -1705,7 +1820,7 @@ resolvegiven(struct scope *s, struct generic *g, struct genarg *bind, struct typ
 	}
 	if (!best) {
 		c = cands.val;
-		error(&tok.loc, "ambiguous givens for implicit parameter '%s' of '%s': '%s' and '%s'", param, func, c[0].decl->name, c[1].decl->name);
+		error(&tok.loc, "ambiguous givens of type '%s' for implicit parameter '%s' of '%s': '%s' and '%s'", wantedtype(g, bind, pt), param, func, c[0].decl->name, c[1].decl->name);
 	}
 	c = best;
 	if (g)
@@ -1727,9 +1842,20 @@ resolvegiven(struct scope *s, struct generic *g, struct genarg *bind, struct typ
 	}
 	if (ngoals == countof(goals))
 		error(&tok.loc, "resolving implicit parameter '%s' of '%s' requires too many given functions", param, func);
+	if (ngoals == 0) {
+		outernotes = errornotes;
+		errornotes = givennotes;
+	}
+	goalinfo[ngoals].param = param;
+	goalinfo[ngoals].func = func;
+	goalinfo[ngoals].given = d->name;
+	goalinfo[ngoals].type = wantedtype(g, bind, pt);
 	goals[ngoals++] = t;
 	e = mkcall(s, decay(e), NULL, 0, NULL, &tok.loc);
 	--ngoals;
+	free(goalinfo[ngoals].type);
+	if (ngoals == 0)
+		errornotes = outernotes;
 	if (c->byaddr)
 		e = mkunaryexpr(TBAND, mktempobj(s, e));
 	free(cands.val);
@@ -2202,8 +2328,17 @@ postfixexpr(struct scope *s, struct expr *r)
 			if (r->type->kind != TYPEPOINTER)
 				error(&tok.loc, "'%s' operator must be applied to pointer to struct/union", tokenstr(op));
 			t = r->type->base;
-			if (t->kind != TYPESTRUCT && t->kind != TYPEUNION)
+			if (t->kind != TYPESTRUCT && t->kind != TYPEUNION) {
+				if (errorguessed(&tok.loc)) {
+					/* a member of something whose type was only guessed after an error */
+					next();
+					if (tok.kind >= TIDENT)
+						next();
+					e = exprtemp(&typeint);
+					break;
+				}
 				error(&tok.loc, "'%s' operator must be applied to pointer to struct/union", tokenstr(op));
+			}
 			if (t->incomplete)
 				error(&tok.loc, "'%s' operator applied to incomplete struct/union type", tokenstr(op));
 			next();
@@ -2212,8 +2347,22 @@ postfixexpr(struct scope *s, struct expr *r)
 			lvalue = op == TARROW || r->base->lvalue;
 			offset = 0;
 			m = typemember(t, tokenstr(tok.kind), &offset);
-			if (!m)
-				error(&tok.loc, "%s has no member named '%s'", t->kind == TYPEUNION ? "union" : "struct", tokenstr(tok.kind));
+			if (!m) {
+				/* this is an error whatever came before it on the line */
+				errorguess(NULL);
+				softerror(&tok.loc, "%s has no member named '%s'", t->kind == TYPEUNION ? "union" : "struct", tokenstr(tok.kind));
+				/* carry on as if a member with a similar name was meant, or else an int */
+				m = similarmember(t, tokenstr(tok.kind));
+				if (m)
+					note(&tok.loc, "did you mean '%s'?", m->name);
+				errorguess(&tok.loc);
+				if (!m || t->u.structunion.exists) {
+					e = exprtemp(&typeint);
+					next();
+					break;
+				}
+				offset = m->offset;
+			}
 			/* each value has its own types for existential parameters, which are only named by destructuring it */
 			if (t->u.structunion.exists && (typehasparam(m->type, t->u.structunion.exists) || m->qual & genconstbits(t->u.structunion.exists)))
 				error(&tok.loc, "member '%s' has an existential type, so it can only be accessed by destructuring", m->name);

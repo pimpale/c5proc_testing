@@ -1,3 +1,4 @@
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -769,6 +770,126 @@ typeconstconv(struct type *from, struct type *to)
 	return false;
 }
 
+static char convnote[1024];
+
+/* record that `from` does not convert to `to`, for the reason given */
+static bool
+convfail(struct type *from, struct type *to, const char *fmt, ...)
+{
+	va_list ap;
+	char *fs, *ts;
+	size_t n;
+
+	fs = typespelling(from, QUALNONE);
+	ts = typespelling(to, QUALNONE);
+	n = snprintf(convnote, sizeof(convnote), "'%s' does not convert to '%s': ", fs, ts);
+	free(fs);
+	free(ts);
+	if (n < sizeof(convnote)) {
+		va_start(ap, fmt);
+		vsnprintf(convnote + n, sizeof(convnote) - n, fmt, ap);
+		va_end(ap);
+	}
+	return false;
+}
+
+/*
+Like typeconstconv, but when the conversion is not allowed, describe
+the innermost part of the types that prevents it in convnote.
+*/
+static bool
+convwhy(struct type *from, struct type *to)
+{
+	struct decl *fp, *tp;
+	struct generic *g;
+	struct genarg *fargs, *targs;
+	char *fs, *ts, *name;
+	size_t i;
+	int v;
+	bool r;
+
+	if (typecompatible(from, to))
+		return true;
+	if (!typeconstvariant(from, to))
+		return convfail(from, to, "they are different types");
+	switch (from->kind) {
+	case TYPEPOINTER:
+		if (!qualsubset(from->qual, to->qual))
+			return convfail(from, to, "it would remove a qualifier from the pointed-to type");
+		if (from->base->kind != TYPEFUNC && !(to->qual & QUALCONST)) {
+			/* if the targets do not convert either, that is the reason */
+			if (!convwhy(from->base, to->base))
+				return false;
+			return convfail(from, to, "the pointed-to type differs, and could be written through the result; only a pointer to const converts this way");
+		}
+		return convwhy(from->base, to->base);
+	case TYPEFUNC:
+		if (!typeconstconv(from->base, to->base)) {
+			fs = typespelling(from->base, QUALNONE);
+			ts = typespelling(to->base, QUALNONE);
+			r = convfail(from, to, "the result would have to convert from '%s' to '%s'", fs, ts);
+			free(fs);
+			free(ts);
+			return r;
+		}
+		for (fp = from->u.func.params, tp = to->u.func.params, i = 1; fp && tp; fp = fp->next, tp = tp->next, ++i) {
+			if (typeconstconv(tp->type, fp->type))
+				continue;
+			fs = typespelling(tp->type, QUALNONE);
+			ts = typespelling(fp->type, QUALNONE);
+			r = convfail(from, to, "parameter %zu would have to convert from '%s' to '%s'", i, fs, ts);
+			free(fs);
+			free(ts);
+			return r;
+		}
+		return true;
+	case TYPESTRUCT:
+	case TYPEUNION:
+		g = from->u.structunion.gen;
+		fargs = from->u.structunion.genargs;
+		targs = to->u.structunion.genargs;
+		name = g->name ? g->name : "<anonymous>";
+		for (i = 0; i < g->nparam; ++i) {
+			v = g->params[i].variance;
+			switch (g->params[i].kind) {
+			case GENCONSTNESS:
+				if (fargs[i].qual == targs[i].qual)
+					break;
+				if (!v)
+					return convfail(from, to, "parameter '%s' of '%s' is not marked '+' or '-', and its arguments differ", g->params[i].name, name);
+				if (v > 0 ? !qualsubset(fargs[i].qual, targs[i].qual) : !qualsubset(targs[i].qual, fargs[i].qual))
+					return convfail(from, to, "parameter '%s' of '%s' is marked '%c', so it only converts from %s to %s", g->params[i].name, name, v > 0 ? '+' : '-', v > 0 ? "mut" : "const", v > 0 ? "const" : "mut");
+				break;
+			case GENTYPE:
+				if (typecompatible(fargs[i].type, targs[i].type))
+					break;
+				if (!v)
+					return convfail(from, to, "parameter '%s' of '%s' is not marked '+' or '-', and its arguments differ", g->params[i].name, name);
+				if (v > 0 ? !convwhy(fargs[i].type, targs[i].type) : !convwhy(targs[i].type, fargs[i].type))
+					return false;
+				break;
+			case GENSIZE:
+				break;
+			}
+		}
+		return true;
+	}
+	return convfail(from, to, "they are different types");
+}
+
+/*
+Why a value of type `from` does not convert to its const variant `to`,
+for a note on the error, or NULL if there is nothing to add.
+*/
+const char *
+typeconvnote(struct type *from, struct type *to)
+{
+	convnote[0] = '\0';
+	if (!typeconstvariant(from, to) || convwhy(from, to) || !convnote[0])
+		return NULL;
+	return convnote;
+}
+
 /*
 The const variant of t in which every constness argument is const.
 Const variants have the same representation, so one instance of a mono
@@ -1093,7 +1214,20 @@ argsstr(struct array *buf, struct generic *g, struct genarg *args)
 	addstr(buf, ">");
 }
 
-/* the unknown constness of destructured values, which are numbered to tell them apart */
+/* the forall declaration being parsed, whose constness parameters are named in diagnostics */
+static struct generic *spellgen;
+
+void
+genspelling(struct generic *g)
+{
+	spellgen = g;
+}
+
+/*
+Constness that is not known: the constness parameters of the
+declaration being parsed, and that of destructured values, which are
+numbered to tell them apart.
+*/
 static void
 exqualstr(struct array *buf, enum typequal q, bool before)
 {
@@ -1102,6 +1236,21 @@ exqualstr(struct array *buf, enum typequal q, bool before)
 
 	if (!spellconst || q & QUALCONST)
 		return;
+	/* constness parameters of the declaration being parsed */
+	for (i = 0; i < 3; ++i) {
+		size_t j;
+		const char *pname;
+
+		if (!(q & QUALCPARAM0 << i))
+			continue;
+		pname = "?const";
+		for (j = 0; spellgen && j < spellgen->nparam; ++j) {
+			if (spellgen->params[j].kind == GENCONSTNESS && spellgen->params[j].bit == QUALCPARAM0 << i)
+				pname = spellgen->params[j].name;
+		}
+		snprintf(name, sizeof(name), before ? " %s" : "%s ", pname);
+		addstr(buf, name);
+	}
 	for (i = 0; i < 16; ++i) {
 		if (q & QUALXPARAM0 << i) {
 			snprintf(name, sizeof(name), before ? " ?const%d" : "?const%d ", i + 1);
@@ -1165,7 +1314,7 @@ typestr(struct array *buf, struct type *t, enum typequal q, const char *inner)
 		if (t->incomplete) {
 			addstr(&tmp, "[]");
 		} else {
-			snprintf(num, sizeof(num), "[%llu]", t->size / t->base->size);
+			snprintf(num, sizeof(num), "[%llu]", t->base->size ? t->size / t->base->size : 0);
 			addstr(&tmp, num);
 		}
 		arrayaddbuf(&tmp, "", 1);

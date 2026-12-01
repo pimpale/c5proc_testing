@@ -1,0 +1,3 @@
+error: no given of type 'const Drop<int>*' found for implicit parameter 'inner_vt' of 'DERIVED_DROP_VEC<int>'
+note: given function 'DERIVED_DROP_VEC' is called for implicit parameter 'inner_vt' of 'DERIVED_DROP_VEC<Vec<int>>', of type 'const Drop<Vec<int>>*'
+note: given function 'DERIVED_DROP_VEC' is called for implicit parameter 'drop_vt' of 'drop', of type 'const Drop<Vec<Vec<int>>>*'

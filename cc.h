@@ -139,6 +139,8 @@ struct type {
 	/* qualifiers of the base type */
 	enum typequal qual;
 	bool incomplete;
+	/* for a struct, union or enum: declared in a C5 file, so that its tag names it in every file */
+	bool c5tag;
 	union {
 		struct {
 			bool issigned, iscomplex;

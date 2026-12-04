@@ -1,0 +1,1 @@
+forall<constness C, type T> struct V { C T *p; }; forall<constness C> void f(V<C, C> *p);

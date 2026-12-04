@@ -1042,6 +1042,8 @@ In idiomatic C5, the following are banned:
 2. _Generic
 
 Also, like in C++, struct, union, and enum names are accessible without the prefix "struct", "union", or "enum". This follows C++ rules. Like C++, an ordinary identifier in the same or inner scope can hide the name of the struct/enum/union.
+Struct, union, and enum names declared in C-incompatible mode are accessible without the prefix even in C-compatible mode (allowing C files to use the types of `.h5` headers).
+Conversely, names declared only in C-compatible mode (eg, a struct in a `.h` header that has no typedef) require the prefix in both modes, just as in C.
 
 The list of reserved keywords in C5 incompatible mode is:
 * mono

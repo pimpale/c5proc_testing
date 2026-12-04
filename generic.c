@@ -1254,6 +1254,9 @@ genargs(struct scope *s, struct generic *g, bool allowauto)
 {
 	struct genarg *args;
 	struct type *t;
+	struct decl *d;
+	struct location loc;
+	const char *what, *name;
 	enum typequal q;
 	size_t i;
 
@@ -1280,6 +1283,21 @@ genargs(struct scope *s, struct generic *g, bool allowauto)
 		if (g->params[i].kind == GENSIZE) {
 			args[i].size = sizeargexpr(s);
 			continue;
+		}
+		/* a constness written alone where a type is wanted */
+		what = NULL;
+		if (tok.kind == TCONST || tok.kind == C5_MUT) {
+			what = "a constness";
+		} else if (tok.kind >= TIDENT) {
+			d = scopegetdecl(s, tokenstr(tok.kind), true);
+			if (d && d->kind == DECLCONST && d->gen && d->gen->params[d->u.enumconst].kind == GENCONSTNESS)
+				what = "a constness parameter";
+		}
+		if (what) {
+			loc = tok.loc;
+			name = tokenstr(tok.kind);
+			if (peek(TCOMMA) || peek(TGREATER) || peek(TSHR))
+				error(&loc, "'%s' is %s, not a type, but parameter '%s' of '%s' is a type parameter", name, what, g->params[i].name, g->name ? g->name : "<anonymous>");
 		}
 		q = QUALNONE;
 		t = typename(s, &q, NULL);

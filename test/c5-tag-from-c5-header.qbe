@@ -1,0 +1,31 @@
+export data $e = align 4 { w 1, }
+export
+function w $f(l %.1, l %.3) {
+@start.1
+	%.2 =l alloc8 8
+	storel %.1, %.2
+	%.4 =l alloc8 8
+	storel %.3, %.4
+	%.5 =l alloc4 4
+@body.2
+	%.6 =l add 4, 4
+	storew %.6, %.5
+	%.7 =l loadl %.2
+	%.8 =l add %.7, 0
+	%.9 =w loadw %.8
+	%.10 =l loadl %.4
+	%.11 =l add %.10, 0
+	%.12 =l loadl %.11
+	%.13 =l add %.12, 0
+	%.14 =w loadw %.13
+	%.15 =w add %.9, %.14
+	%.16 =w loadw %.5
+	%.17 =w add %.15, %.16
+	ret %.17
+}
+export data $p = align 4 { z 4 }
+export data $u = align 4 { z 4 }
+export data $b = align 8 { z 8 }
+export data $fwd = align 8 { z 8 }
+export data $l = align 4 { z 4 }
+export data $c = align 4 { z 4 }

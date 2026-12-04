@@ -88,7 +88,7 @@ parsepattern(struct scope *s, bool allowconst)
 			if (consume(TELLIPSIS))
 				p->hi = patternconst(s);
 		} else {
-			error(&tok.loc, "expected a type or 'auto' to bind a name in pattern");
+			typeexpected(s, "expected a type or 'auto' to bind a name in pattern");
 		}
 		*end = p;
 		end = &p->next;

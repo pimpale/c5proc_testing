@@ -186,8 +186,10 @@ static struct qualtype declspecs(struct scope *, enum storageclass *, enum funcs
 static void arrayfinish(struct type *);
 
 /*
-In C5 files, the tag of a struct, union, or enum also names its type,
-unless it is hidden by an ordinary identifier, as in C++.
+The tag of a struct, union, or enum that was declared in a C5 file
+(usually a .h5 header) also names its type, unless it is hidden by an
+ordinary identifier, as in C++. This holds in every file that uses the
+name. A tag declared only in C files needs its keyword everywhere.
 */
 static struct type *
 tagtype(struct scope *s, const char *name)
@@ -201,7 +203,7 @@ tagtype(struct scope *s, const char *name)
 			return NULL;
 		t = s->tags.len ? mapget(&s->tags, &k, NULL) : NULL;
 		if (t)
-			return t;
+			return t->c5tag ? t : NULL;
 	}
 	return NULL;
 }
@@ -249,7 +251,7 @@ typeexpected(struct scope *s, const char *msg)
 		}
 		error(&tok.loc, "identifier '%s' refers to %s, not a type", name, what);
 	}
-	/* in C files, a tag is not a type name by itself */
+	/* a tag declared in a C file is not a type name by itself */
 	mapkey(&k, name, strlen(name));
 	for (sc = s; sc; sc = sc->parent) {
 		t = sc->tags.len ? mapget(&sc->tags, &k, NULL) : NULL;
@@ -397,10 +399,11 @@ tagspec(struct scope *s)
 	struct scope *ts;
 	enum typequal tq;
 	unsigned long long value, max, min;
-	bool sign;
+	bool sign, c5;
 	int i;
 
 	allowedattr = 0;
+	c5 = tok.c5;
 	switch (tok.kind) {
 	case TSTRUCT: kind = TYPESTRUCT, allowedattr |= ATTRPACKED; break;
 	case TUNION:  kind = TYPEUNION, allowedattr |= ATTRPACKED; break;
@@ -462,7 +465,11 @@ tagspec(struct scope *s)
 		}
 		if (tag)
 			scopeputtag(ts, tag, t);
+		t->c5tag = c5;
 	}
+	/* declaring or defining an existing tag in a C5 file is enough */
+	if (c5 && (tok.kind == TLBRACE || tok.kind == TSEMICOLON))
+		t->c5tag = true;
 	if (tok.kind != TLBRACE)
 		return t;
 	old = NULL;
@@ -747,7 +754,7 @@ declspecs(struct scope *s, enum storageclass *sc, enum funcspec *fs, int *align)
 				goto done;
 			d = scopegetdecl(s, tokenstr(tok.kind), 1);
 			if (!d || d->kind != DECLTYPE) {
-				other = tok.c5 ? tagtype(s, tokenstr(tok.kind)) : NULL;
+				other = tagtype(s, tokenstr(tok.kind));
 				if (!other)
 					goto done;
 				t = other;
@@ -848,7 +855,7 @@ istypename(struct scope *s, const char *name)
 	d = scopegetdecl(s, name, 1);
 	if (d)
 		return d->kind == DECLTYPE;
-	return tok.c5 && tagtype(s, name);
+	return tagtype(s, name);
 }
 
 /* whether the current token starts a type name */

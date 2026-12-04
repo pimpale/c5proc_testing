@@ -514,6 +514,7 @@ struct type *mkarraytype(struct type *, enum typequal, unsigned long long);
 struct type *mkbitinttype(int width, bool sign);
 
 bool typecompatible(struct type *, struct type *);
+bool nullpointer(struct expr *);
 bool typesame(struct type *, struct type *);
 bool typearraylensame(struct type *, struct type *);
 struct type *typecomposite(struct type *, struct type *);

@@ -1,0 +1,24 @@
+#define NULL ((void*)0)
+forall<type T>
+exists<constness C, type E>
+struct Drop {
+  C E* env;
+  void (*drop)(T* val, C E* env);
+};
+void dropint(int *v, const long *env);
+void dropint2(int *v, char *env);
+const long L = 1;
+const Drop<int> A = { .env = NULL, .drop = NULL };
+const Drop<int> B = { .env = NULL, .drop = dropint };
+const Drop<int> C2 = { .env = &L, .drop = NULL };
+const Drop<int> D = { NULL, nullptr };
+const Drop<int> E2 = { 0, 0 };
+int f(const Drop<int> *d, int *v) {
+  {auto env, auto fn} = *d;
+  if (fn == NULL)
+    return 0;
+  fn(v, env);
+  Drop<int> local = { .env = NULL, .drop = NULL };
+  local = (Drop<int>){ .env = NULL, .drop = dropint2 };
+  return 1;
+}

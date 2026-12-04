@@ -273,7 +273,7 @@ exprconvert(struct expr *e, struct type *t)
 	return mkexpr(EXPRCAST, t, e);
 }
 
-static bool
+bool
 nullpointer(struct expr *e)
 {
 	if (e->kind != EXPRCONST)

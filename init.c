@@ -288,6 +288,15 @@ exmember(struct initparser *p, struct type *t, struct expr *e)
 	ex = o->type->u.structunion.exists;
 	if (!typehasparam(t, ex))
 		return t;
+	/*
+	A null pointer constant says nothing about the existential
+	parameters: it initializes any pointer member, whatever the other
+	initializers determine them to be. They may not be determined
+	yet, or at all, so the member's own type cannot be spelled here;
+	every null pointer has the same representation.
+	*/
+	if (t->kind == TYPEPOINTER && nullpointer(eval(e)))
+		return mkpointertype(&typevoid, QUALNONE);
 	if (!o->exsrc) {
 		o->exsrc = xreallocarray(NULL, ex->nparam, sizeof(*o->exsrc));
 		memset(o->exsrc, 0, ex->nparam * sizeof(*o->exsrc));
@@ -583,8 +592,13 @@ parseinit(struct scope *s, struct type *t)
 			Only within braces may an initializer be for the
 			first subobject of an aggregate or union.
 			*/
-			if (!p.cur)
-				error(&loc, "initializer for %s must be brace-enclosed or have compatible type", typeisslice(t) ? "slice" : t->kind == TYPEARRAY ? "array" : "struct or union");
+			if (!p.cur) {
+				/* an array or string is reported as such, not as the pointer it decayed to */
+				base = exprunarray(expr) ? exprunarray(expr)->type : expr->type;
+				error(&loc, "value has type '%s', but type '%s' is expected (an initializer for %s must be brace-enclosed or have a compatible type)",
+					typespelling(base, QUALNONE), typespelling(t, QUALNONE),
+					typeisslice(t) ? "a slice" : t->kind == TYPEARRAY ? "an array" : "a struct or union");
+			}
 			focus(&p);
 		}
 	add:

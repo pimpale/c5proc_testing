@@ -831,6 +831,7 @@ A key fact about existential types is that the members of two different allocato
 Essentially, every value of an existential type gets its own unique type variables that are not interchangeable.
 Thus, existential types come with restrictions:
 * When you initialize the struct, or create a new value of the struct, the types are checked for consistency. You cannot use one type for the existential parameter in one member, and another in another member.
+    * A null pointer constant (`NULL`, `nullptr`, or `0`) may initialize any pointer member, and does not determine or contradict an existential parameter. So `{ .data = NULL, .allocate = NULL }` is valid, as is a null `data` next to a non-null `allocate`.
 * Members of the struct that don't mention the existential type can be accessed freely.
 * Members of the struct that mention the existential type cannot be accessed through dot notation. They can only be accessed through destructuring, or initialization of the entire struct. The reason why only destructuring is permitted is that it gives the variables consistent and unique types that do not funge with other existential types.
 

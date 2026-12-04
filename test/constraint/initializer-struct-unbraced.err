@@ -1,1 +1,1 @@
-error: initializer for struct or union must be brace-enclosed or have compatible type
+error: value has type 'int', but type 'struct {int a; int b;}' is expected (an initializer for a struct or union must be brace-enclosed or have a compatible type)

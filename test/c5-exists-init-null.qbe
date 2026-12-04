@@ -1,0 +1,51 @@
+export data $L = align 8 { l 1, }
+export data $A = align 8 { l 0, l 0, }
+export data $B = align 8 { l 0, l $dropint, }
+export data $C2 = align 8 { l $L, l 0, }
+export data $D = align 8 { l 0, l 0, }
+export data $E2 = align 8 { l 0, l 0, }
+export
+function w $f(l %.1, l %.3) {
+@start.1
+	%.2 =l alloc8 8
+	storel %.1, %.2
+	%.4 =l alloc8 8
+	storel %.3, %.4
+	%.5 =l alloc8 16
+	%.19 =l alloc8 16
+	%.21 =l alloc8 16
+@body.2
+	%.6 =l loadl %.2
+	%.7 =l loadl %.6
+	storel %.7, %.5
+	%.8 =l add %.6, 8
+	%.9 =l add %.5, 8
+	%.10 =l loadl %.8
+	storel %.10, %.9
+	%.11 =l add %.5, 8
+	%.12 =l loadl %.11
+	%.13 =w ceql %.12, 0
+	jnz %.13, @if_true.3, @if_false.4
+@if_true.3
+	ret 0
+@if_false.4
+	%.14 =l loadl %.4
+	%.15 =l add %.5, 0
+	%.16 =l loadl %.15
+	%.17 =l add %.5, 8
+	%.18 =l loadl %.17
+	call %.18(l %.14, l %.16)
+	storel 0, %.19
+	%.20 =l add %.19, 8
+	storel 0, %.20
+	storel 0, %.21
+	%.22 =l add %.21, 8
+	storel extern $dropint2, %.22
+	%.23 =l loadl %.21
+	storel %.23, %.19
+	%.24 =l add %.21, 8
+	%.25 =l add %.19, 8
+	%.26 =l loadl %.24
+	storel %.26, %.25
+	ret 1
+}

@@ -232,6 +232,8 @@ struct decl {
 	enum typequal qual;
 	struct value *value;
 	char *asmname;
+	/* for functions and objects, where the first declaration ended */
+	struct location loc;
 	bool defined;
 	bool tentative;
 	struct decl *next;

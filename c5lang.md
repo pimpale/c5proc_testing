@@ -576,6 +576,14 @@ Foo<mut> m2 = c;
 Foo<mut> m3 = (Foo<mut>)c;
 ```
 
+The conditional operator applies the same conversion between its second and third operands. If one is a const variant of the other and converts to it, it is converted, and the result has the other's type. This mirrors C, where `c ? (int*)p : (const int*)q` is a `const int*`:
+```C5
+slice<mut, uint8_t> m = ...;
+slice<const, uint8_t> k = ...;
+auto s = cond ? m : k; // slice<const, uint8_t>
+```
+If neither operand converts to the other (eg, `X<const, mut>` and `X<mut, const>`), it is an error. No other conversion is applied: an array operand is not converted to a slice.
+
 
 ### The Array and Slice types
 

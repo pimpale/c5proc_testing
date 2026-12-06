@@ -1380,6 +1380,66 @@ getlinkage(enum declkind kind, enum storageclass sc, struct decl *prior, bool fi
 	return filescope ? LINKEXTERN : LINKNONE;
 }
 
+/* a parameter as an ordinal and its name, if it has one */
+static const char *
+paramname(size_t i, struct decl *p)
+{
+	static char buf[128];
+
+	if (p->name)
+		snprintf(buf, sizeof(buf), "parameter %zu ('%s')", i, p->name);
+	else
+		snprintf(buf, sizeof(buf), "parameter %zu", i);
+	return buf;
+}
+
+/*
+Report a redeclaration of `prior` with the incompatible type t: where
+the earlier declaration is, and what differs. For a function that is
+the return type, the number of parameters, or each parameter whose
+type differs; for an object, both types.
+*/
+static _Noreturn void
+redeclmismatch(const char *kindstr, const char *name, struct type *t, enum typequal tq, struct decl *prior)
+{
+	struct type *pt;
+	struct decl *p1, *p2;
+	size_t i, n1, n2;
+
+	pt = prior->type;
+	if (t->kind != TYPEFUNC || pt->kind != TYPEFUNC) {
+		softerror(&tok.loc, "%s '%s' redeclared with incompatible type '%s'", kindstr, name, typespelling(t, tq));
+		note(prior->loc.file ? &prior->loc : &tok.loc, "the earlier declaration of '%s' has type '%s'", name, typespelling(pt, prior->qual));
+		if (typecompatible(t, pt))
+			note(&tok.loc, "the types differ only in their qualifiers");
+		exit(1);
+	}
+	/* a whole function type is too long to read; only the part that differs is spelled */
+	softerror(&tok.loc, "%s '%s' redeclared with incompatible type", kindstr, name);
+	note(prior->loc.file ? &prior->loc : &tok.loc, "the earlier declaration of '%s' ends here", name);
+	{
+		n1 = n2 = 0;
+		for (p1 = t->u.func.params; p1; p1 = p1->next)
+			++n1;
+		for (p2 = pt->u.func.params; p2; p2 = p2->next)
+			++n2;
+		if (t->qual != pt->qual || !typecompatible(t->base, pt->base)) {
+			note(&tok.loc, "the return type is '%s' here, but '%s' in the earlier declaration", typespelling(t->base, t->qual), typespelling(pt->base, pt->qual));
+		} else if (n1 != n2) {
+			note(&tok.loc, "it has %zu parameter%s here, but %zu in the earlier declaration", n1, n1 == 1 ? "" : "s", n2);
+		} else if (t->u.func.isvararg != pt->u.func.isvararg) {
+			note(&tok.loc, "it %s here, but %s in the earlier declaration", t->u.func.isvararg ? "takes variable arguments" : "does not take variable arguments", pt->u.func.isvararg ? "does" : "does not");
+		} else {
+			for (i = 1, p1 = t->u.func.params, p2 = pt->u.func.params; p1 && p2; ++i, p1 = p1->next, p2 = p2->next) {
+				if (typecompatible(p1->type, p2->type))
+					continue;
+				note(&tok.loc, "%s has type '%s' here, but type '%s' in the earlier declaration", paramname(i, p1), typespelling(p1->type, p1->qual), typespelling(p2->type, p2->qual));
+			}
+		}
+	}
+	exit(1);
+}
+
 static struct decl *
 declcommon(struct scope *s, enum declkind kind, char *name, char *asmname, struct type *t, enum typequal tq, enum storageclass sc, struct decl *prior)
 {
@@ -1394,7 +1454,7 @@ declcommon(struct scope *s, enum declkind kind, char *name, char *asmname, struc
 		if (prior->linkage != linkage)
 			error(&tok.loc, "%s '%s' redeclared with different linkage", kindstr, name);
 		if (!typecompatible(t, prior->type) || tq != prior->qual)
-			error(&tok.loc, "%s '%s' redeclared with incompatible type", kindstr, name);
+			redeclmismatch(kindstr, name, t, tq, prior);
 		if (asmname && (!prior->asmname || strcmp(prior->asmname, asmname) != 0))
 			error(&tok.loc, "%s '%s' redeclared with different assembler name", kindstr, name);
 		prior->type = typecomposite(t, prior->type);
@@ -1413,7 +1473,7 @@ declcommon(struct scope *s, enum declkind kind, char *name, char *asmname, struc
 			if (prior->linkage != linkage)
 				error(&tok.loc, "%s '%s' redeclared with different linkage", kindstr, name);
 			if (!typecompatible(t, prior->type) || tq != prior->qual)
-				error(&tok.loc, "%s '%s' redeclared with incompatible type", kindstr, name);
+				redeclmismatch(kindstr, name, t, tq, prior);
 			if (!asmname)
 				asmname = prior->asmname;
 			else if (!prior->asmname || strcmp(prior->asmname, asmname) != 0)
@@ -1423,6 +1483,7 @@ declcommon(struct scope *s, enum declkind kind, char *name, char *asmname, struc
 	}
 	d = mkdecl(name, kind, t, tq, linkage);
 	d->asmname = asmname;
+	d->loc = tok.loc;
 	scopeputdecl(s, d);
 	return d;
 }

@@ -2742,6 +2742,73 @@ rearray(struct expr *e, struct type *at)
 	return decay(e);
 }
 
+/*
+If one operand of a conditional operator is a const variant of the
+other and converts to it, convert it, and return the type of the other,
+which is the type of the result. This is to const variants what merging
+the qualifiers is to pointers: `c ? (int *)p : (const int *)q` is a
+`const int *`, and likewise a slice<mut, T> and a slice<const, T> give
+a slice<const, T>.
+*/
+static struct type *
+condconstconv(struct expr **l, struct expr **r)
+{
+	struct type *lt, *rt;
+
+	lt = (*l)->type;
+	rt = (*r)->type;
+	if (typeconstconv(lt, rt)) {
+		*l = exprassign(*l, rt);
+		return rt;
+	}
+	if (typeconstconv(rt, lt)) {
+		*r = exprassign(*r, lt);
+		return lt;
+	}
+	return NULL;
+}
+
+/*
+Report operands of a conditional operator whose types cannot be
+combined: both types, and why, where there is something more specific
+to say than the constraint.
+*/
+static _Noreturn void
+condmismatch(struct expr *l, struct expr *r)
+{
+	struct type *lt, *rt, *st;
+	struct expr *o;
+
+	/* an array or string is reported as such, not as the pointer it decayed to */
+	lt = exprunarray(l) ? exprunarray(l)->type : l->type;
+	rt = exprunarray(r) ? exprunarray(r)->type : r->type;
+	if (l->type->kind == TYPEPOINTER && r->type->kind == TYPEPOINTER) {
+		softerror(&tok.loc, "operands of conditional operator have types '%s' and '%s', which are pointers to incompatible types", typespelling(lt, QUALNONE), typespelling(rt, QUALNONE));
+		exit(1);
+	}
+	softerror(&tok.loc, "operands of conditional operator have types '%s' and '%s', which cannot be combined", typespelling(lt, QUALNONE), typespelling(rt, QUALNONE));
+	st = typeisslice(l->type) ? l->type : typeisslice(r->type) ? r->type : NULL;
+	o = st == l->type ? r : l;
+	if ((lt->kind == TYPESTRUCT || lt->kind == TYPEUNION) && (rt->kind == TYPESTRUCT || rt->kind == TYPEUNION)) {
+		/* including two slices */
+		if (typeconstvariant(lt, rt))
+			note(&tok.loc, "the types are const variants, but neither converts to the other; cast both operands to the type that is wanted");
+		else
+			note(&tok.loc, "struct, union and slice operands must have the same type, or be const variants where one converts to the other");
+	} else if (st && exprunarray(o)) {
+		note(&tok.loc, "an array is not converted to a slice here, as neither operand gives the type of the result; slice it and give the slice that type: '(%s)x[...]'", typespelling(st, QUALNONE));
+	} else if (st && o->type->kind == TYPEPOINTER) {
+		note(&tok.loc, "one operand is a slice and the other is a pointer, which has no length and so does not convert to a slice");
+		if (o->kind == EXPRCOND)
+			note(&tok.loc, "the pointer is the result of a nested conditional operator, which gives a pointer when it chooses between arrays; make each operand of the nested one a slice of that type: '(%s)x[...]'", typespelling(st, QUALNONE));
+		else
+			note(&tok.loc, "slice the pointer with '[... n]', or use the '.data' of the slice to get a pointer");
+	} else {
+		note(&tok.loc, "the operands must both be arithmetic, both be pointers to compatible types (or one a null pointer constant), or have the same struct, union or void type");
+	}
+	exit(1);
+}
+
 struct expr *
 condexpr(struct scope *s)
 {
@@ -2782,15 +2849,14 @@ condexpr(struct scope *s)
 			lt = lt->base;
 			rt = rt->base;
 			if (lt == &typevoid || rt == &typevoid) {
-				t = &typevoid;
+				t = mkpointertype(&typevoid, tq);
 			} else if (typecompatible(lt, rt)) {
-				t = typecomposite(lt, rt);
-			} else {
-				error(&tok.loc, "operands of conditional operator must have compatible types");
+				t = mkpointertype(typecomposite(lt, rt), tq);
+			} else if (!(t = condconstconv(&l, &r))) {
+				condmismatch(l, r);
 			}
-			t = mkpointertype(t, tq);
-		} else {
-			error(&tok.loc, "invalid operands to conditional operator");
+		} else if (!(t = condconstconv(&l, &r))) {
+			condmismatch(l, r);
 		}
 	}
 	e = eval(e);

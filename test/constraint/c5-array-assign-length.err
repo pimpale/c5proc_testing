@@ -1,1 +1,0 @@
-error: value has type 'int[2]', but type 'int[3]' is expected (assignment to array type must be from compatible array type)

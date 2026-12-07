@@ -1,0 +1,213 @@
+type :P.1 = { w, w, }
+export
+function :P.1 $mkp(w %.1) {
+@start.1
+	%.2 =l alloc4 4
+	storew %.1, %.2
+	%.3 =l alloc4 8
+@body.2
+	%.4 =w loadw %.2
+	storew %.4, %.3
+	%.5 =l add %.3, 4
+	%.6 =w loadw %.2
+	%.7 =w add %.6, 1
+	storew %.7, %.5
+	ret %.3
+}
+data $.Ln.3 = align 4 { z 4 }
+export
+function w $next() {
+@start.3
+@body.4
+	%.1 =w loadw $.Ln.3
+	%.2 =w add %.1, 1
+	storew %.2, $.Ln.3
+	ret %.2
+}
+export
+function $bump(l %.1) {
+@start.5
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.6
+	%.3 =l loadl %.2
+	%.4 =w loadw %.3
+	%.5 =w add %.4, 10
+	storew %.5, %.3
+	ret
+}
+export
+function w $sum(l %.1) {
+@start.7
+	%.2 =l alloc8 8
+	storel %.1, %.2
+@body.8
+	%.3 =l loadl %.2
+	%.4 =l add %.3, 0
+	%.5 =w loadw %.4
+	%.6 =l loadl %.2
+	%.7 =l add %.6, 4
+	%.8 =w loadw %.7
+	%.9 =w add %.5, %.8
+	ret %.9
+}
+type :array.2 = { w 2 }
+export
+function :array.2 $mka(w %.1) {
+@start.9
+	%.2 =l alloc4 4
+	storew %.1, %.2
+	%.3 =l alloc4 8
+@body.10
+	%.4 =w loadw %.2
+	storew %.4, %.3
+	%.5 =l add %.3, 4
+	%.6 =w loadw %.2
+	%.7 =w mul %.6, 2
+	storew %.7, %.5
+	ret %.3
+}
+data $.Lstring.8 = align 1 { b "%d %d %d\012\000", }
+data $.Lstring.9 = align 1 { b "%d\012\000", }
+export
+function w $main() {
+@start.11
+	%.1 =l alloc8 8
+	%.2 =l alloc4 4
+	%.4 =l alloc8 8
+	%.5 =l alloc4 4
+	%.12 =l alloc4 8
+	%.20 =l alloc4 4
+	%.21 =l alloc8 8
+	%.22 =l alloc4 4
+	%.25 =l alloc8 8
+	%.26 =l alloc4 4
+	%.38 =l alloc8 8
+	%.39 =l alloc4 8
+	%.45 =l alloc8 8
+	%.46 =l alloc4 8
+	%.64 =l alloc4 4
+	%.65 =l alloc4 4
+	%.68 =l alloc8 8
+	%.69 =l alloc4 4
+@body.12
+	%.3 =w call extern $next()
+	storew %.3, %.2
+	storel %.2, %.1
+	%.6 =w call extern $next()
+	storew %.6, %.5
+	storel %.5, %.4
+	%.7 =l loadl %.1
+	call extern $bump(l %.7)
+	%.8 =l loadl %.1
+	%.9 =w loadw %.8
+	%.10 =l loadl %.4
+	%.11 =w loadw %.10
+	%.13 =:P.1 call extern $mkp(w 3)
+	%.14 =w loadw %.13
+	storew %.14, %.12
+	%.15 =l add %.13, 4
+	%.16 =l add %.12, 4
+	%.17 =w loadw %.15
+	storew %.17, %.16
+	%.18 =w call extern $sum(l %.12)
+	%.19 =w call extern $printf(l $.Lstring.8, ..., w %.9, w %.11, w %.18)
+	storew 4, %.20
+	%.23 =w loadw %.20
+	%.24 =w add %.23, 1
+	storew %.24, %.22
+	storel %.22, %.21
+	%.27 =w loadw %.20
+	%.28 =w add %.27, 1
+	storew %.28, %.20
+	storew %.27, %.26
+	storel %.26, %.25
+	%.29 =l loadl %.21
+	%.30 =w loadw %.29
+	%.31 =w add %.30, 1
+	storew %.31, %.29
+	%.32 =l loadl %.21
+	%.33 =w loadw %.32
+	%.34 =l loadl %.25
+	%.35 =w loadw %.34
+	%.36 =w loadw %.20
+	%.37 =w call extern $printf(l $.Lstring.8, ..., w %.33, w %.35, w %.36)
+	%.40 =:array.2 call extern $mka(w 7)
+	%.41 =w loadw %.40
+	storew %.41, %.39
+	%.42 =l add %.40, 4
+	%.43 =l add %.39, 4
+	%.44 =w loadw %.42
+	storew %.44, %.43
+	storel %.39, %.38
+	%.47 =:P.1 call extern $mkp(w 1)
+	%.48 =w loadw %.47
+	storew %.48, %.46
+	%.49 =l add %.47, 4
+	%.50 =l add %.46, 4
+	%.51 =w loadw %.49
+	storew %.51, %.50
+	storel %.46, %.45
+	%.52 =l loadl %.45
+	%.53 =l add %.52, 0
+	storew 9, %.53
+	%.54 =l loadl %.38
+	%.55 =l extsw 1
+	%.56 =l mul %.55, 4
+	%.57 =l add %.54, %.56
+	%.58 =w loadw %.57
+	%.59 =l loadl %.45
+	%.60 =l add %.59, 0
+	%.61 =w loadw %.60
+	%.62 =w call extern $"held<int>"(w 21)
+	%.63 =w call extern $printf(l $.Lstring.8, ..., w %.58, w %.61, w %.62)
+	storew 0, %.64
+	storew 0, %.65
+@for_cond.13
+	%.66 =w loadw %.65
+	%.67 =w csltw %.66, 3
+	jnz %.67, @for_body.14, @for_join.16
+@for_body.14
+	%.70 =w call extern $next()
+	storew %.70, %.69
+	storel %.69, %.68
+	%.71 =w loadw %.64
+	%.72 =l loadl %.68
+	%.73 =w loadw %.72
+	%.74 =w add %.71, %.73
+	storew %.74, %.64
+@for_cont.15
+	%.75 =w loadw %.65
+	%.76 =w add %.75, 1
+	storew %.76, %.65
+	jmp @for_cond.13
+@for_join.16
+	%.77 =w loadw %.64
+	%.78 =w call extern $printf(l $.Lstring.9, ..., w %.77)
+	ret 0
+}
+export comdat
+function w $"held<int>"(w %.1) {
+@start.17
+	%.2 =l alloc4 4
+	storew %.1, %.2
+	%.3 =l alloc8 8
+	%.4 =l alloc4 4
+@body.18
+	%.5 =w loadw %.2
+	%.6 =w call extern $"id<int>"(w %.5)
+	storew %.6, %.4
+	storel %.4, %.3
+	%.7 =l loadl %.3
+	%.8 =w loadw %.7
+	ret %.8
+}
+export comdat
+function w $"id<int>"(w %.1) {
+@start.19
+	%.2 =l alloc4 4
+	storew %.1, %.2
+@body.20
+	%.3 =w loadw %.2
+	ret %.3
+}

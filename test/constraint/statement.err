@@ -1,0 +1,32 @@
+//@ assign-to-const
+error: assignment to const qualified object
+//@ duplicate-label
+error: label 'l' redefined
+//@ goto-undefined-label
+error: label 'nowhere' is not defined
+//@ case-range-duplicate
+error: multiple 'case' labels with same value
+//@ case-range-empty
+error: 'case' range is empty
+//@ conditional-invalid-operands
+error: operands of conditional operator have types 'struct {int x;}' and 'int', which cannot be combined
+note: the operands must both be arithmetic, both be pointers to compatible types (or one a null pointer constant), or have the same struct, union or void type
+//@ conditional-pointer-incompatible
+error: operands of conditional operator have types 'int*' and 'long*', which are pointers to incompatible types
+//@ member-access-missing-continue
+error: struct has no member named 'len'
+note: did you mean 'length'?
+error: struct has no member named 'dat'
+note: did you mean 'data'?
+error: struct has no member named 'len'
+error: struct has no member named 'cuont'
+note: did you mean 'count'?
+error: struct has no member named 'zzz'
+error: struct has no member named 'len'
+note: did you mean 'length'?
+error: struct has no member named 'nope'
+error: value has type 'unsigned long', but type 'int*' is expected (assignment to pointer must be from pointer or null pointer constant)
+error: argument 1 of call to 'g' has type 'unsigned char*', but parameter 'p' has type 'const char*' (base types of pointer assignment must be compatible or void)
+error: struct has no member named 'b'
+//@ address-of-void
+error: '&' operand is not an lvalue or function designator

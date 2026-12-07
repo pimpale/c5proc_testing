@@ -1,2 +1,0 @@
-error: value has type 'Vec2<mut, Foo<mut>>', but type 'Vec2<mut, Foo<const>>' is expected (the types are const variants, but do not convert)
-note: 'Vec2<mut, Foo<mut>>' does not convert to 'Vec2<mut, Foo<const>>': parameter 'T' of 'Vec2' is marked 'covariant(C)', so its arguments can only differ when 'C' is const

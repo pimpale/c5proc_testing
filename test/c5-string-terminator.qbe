@@ -1,0 +1,32 @@
+data $.Lstring.1 = align 1 { b "global", z 1, }
+export data $gs = align 8 { l $.Lstring.1, l 6, }
+export data $arr = align 1 { b "arr", }
+data $.Lstring.3 = align 1 { b "hi", z 1, }
+data $.Lstring.4 = align 1 { b "native", z 1, }
+data $.Lstring.5 = align 1 { b "", z 1, }
+data $.Lstring.6 = align 1 { b "xy", z 1, }
+export
+function w $main() {
+@start.1
+	%.1 =l alloc8 16
+@body.2
+	storel $.Lstring.3, %.1
+	%.2 =l add %.1, 8
+	storel 2, %.2
+	%.3 =l add %.1, 0
+	%.4 =l loadl %.3
+	%.5 =w call extern $puts(l %.4)
+	%.6 =l add extern $gs, 0
+	%.7 =l loadl %.6
+	%.8 =w call extern $puts(l %.7)
+	%.9 =w call extern $puts(l $.Lstring.4)
+	%.10 =w call extern $puts(l $.Lstring.5)
+	%.11 =l add 3, 4
+	%.12 =l add %.11, 3
+	%.13 =l add %.12, 0
+	%.14 =l udiv 16, 4
+	%.15 =l add %.13, %.14
+	%.16 =l call extern $strlen(l $.Lstring.6)
+	%.17 =l add %.15, %.16
+	ret %.17
+}

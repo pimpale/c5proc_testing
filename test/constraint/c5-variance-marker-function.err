@@ -1,1 +1,0 @@
-error: parameter 'C' of 'find' cannot be marked 'covariant': only parameters of a struct or union can be

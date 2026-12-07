@@ -1,6 +1,0 @@
-exists<type D> struct A { D *data; void (*use)(D *); };
-void f(A a, A b) {
-	{auto ad, auto ause} = a;
-	{auto bd, auto buse} = b;
-	ause(bd);
-}

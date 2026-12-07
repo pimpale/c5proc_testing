@@ -1,1 +1,0 @@
-error: parameter 'C' of 'Doc' is declared 'covariant', but member 'printer' uses it in a negative position

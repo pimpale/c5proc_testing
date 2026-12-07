@@ -1,5 +1,0 @@
-# 1 "x.h"
-struct C { int x; };
-# 3 "c5-tag-from-c-header-in-c5.c5"
-struct C a;
-C c;

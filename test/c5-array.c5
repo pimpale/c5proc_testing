@@ -1,0 +1,44 @@
+int printf(const char *, ...);
+typeof(int[3]) mk(int a) { int r[3] = {a, a + 1, a + 2}; return r; }
+int sum(int a[3]) { a[0] += 100; return a[0] + a[1] + a[2] + (int)sizeof(a); }
+int psum(const int *p, int n) { int t = 0; for (int i = 0; i < n; i++) t += p[i]; return t; }
+int ssum(slice<const, int> s) { int t = 0; for (unsigned long i = 0; i < s.length; i++) t += s[i]; return t; }
+struct W { int a[3]; int b; };
+slice<const, unsigned char> gs = "hello";
+slice<const, unsigned char> gmid = "hello"[1 ... 3];
+int garr[4] = {1, 2, 3, 4};
+slice<mut, int> gsl = garr;
+int main(void) {
+	int x[3] = mk(1), y[3];
+	y = x;
+	y[1] = 50;
+	printf(cn"%d %d %d %d\n", x[1], y[1], sum(x), x[0]);
+	printf(cn"%d %d %d\n", psum(x, 3), ssum(x), ssum(y));
+	printf(cn"%d %d %d\n", ssum(x[...]), ssum(y[1 ...]), ssum(x[... 1]));
+	slice<mut, int> s = x;
+	slice<mut, int> t = s[1 ...];
+	slice<mut, int> u = x[0 ... 1];
+	const int *p = s.data;
+	int *q = (int *)s.data;
+	printf(cn"%lu %d %d %d\n", s.length, p[2], *s.data, *(q + 1));
+	printf(cn"%lu %lu %d %d\n", t.length, u.length, t[0], *(t.data + 1));
+	auto z = x;
+	z[0] = 9;
+	printf(cn"%lu %d %d\n", sizeof(z), z[0], x[0]);
+	auto r = mk(7);
+	int *xp = x;
+	printf(cn"%d %lu %d\n", r[2], sizeof(r), xp[2]);
+	struct W w = { x, 7 };
+	printf(cn"%d %d %lu\n", w.a[2], w.b, countof(w.a));
+	int c = 1;
+	auto v = c ? x : y;
+	v[1] = 77;
+	printf(cn"%lu %d %d %lu\n", sizeof(v), v[1], x[1], sizeof((c, y)));
+	printf(cn"%lu %lu %d\n", gs.length, gsl.length, gsl[3]);
+	printf(cn"%lu %c%c%c\n", gmid.length, gmid[0], gmid[1], gmid[2]);
+	int m[2][3] = { x, y };
+	printf(cn"%d %d %lu\n", m[0][0], m[1][1], countof(m));
+	unsigned char hi[2] = "hi";
+	printf(cn"%c%c %lu %lu %lu\n", hi[0], hi[1], sizeof("abc"), sizeof(c"abc"), sizeof(""));
+	return 0;
+}

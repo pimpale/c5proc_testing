@@ -316,7 +316,7 @@ int main() {
 
 The given resolution process will resolve a T* if a given of T exists in scope by taking the address of that T.
 The given resolution process also applies the Paterson rule: the selected premises will never be more complex than the output of the function. Any resolution loops are defined as errors.
-The temporaries created by this process live as long as the block they are enclosed in.
+The temporaries created by this process live as long as the block they are enclosed in. (The same as other temporaries in C5).
 
 One limitation of derived instances is that they do not live long enough to store in data structures by default. 
 
@@ -582,8 +582,27 @@ slice<mut, uint8_t> m = ...;
 slice<const, uint8_t> k = ...;
 auto s = cond ? m : k; // slice<const, uint8_t>
 ```
-If neither operand converts to the other (eg, `X<const, mut>` and `X<mut, const>`), it is an error. No other conversion is applied: an array operand is not converted to a slice.
+If neither operand converts to the other (eg, `X<const, mut>` and `X<mut, const>`), it is an error.
 
+### Auto-Temporaries
+
+C5 also has auto-temporaries, enabling taking the address of R-values. This applies to both modes.
+
+Currently, in C this an error:
+```C
+foo(&bar())
+```
+
+C5 makes this equivalent to:
+```C5
+auto t0 = bar();
+foo(&t0);
+```
+This behavior has a precedent in C, where you can currently take the address of a compound literal. We generally follow that behavior in that:
+* The pointers obtained through this are mutable
+* The temporary has block scope (ie it lives till the end of the enclosing lexical block).
+
+This is a minor QoL feature that becomes more important as expressions tend to grow larger in C5. This behavior is disallowed at file scope. 
 
 ### The Array and Slice types
 
@@ -642,11 +661,10 @@ struct slice {
 };
 ```
 
-A slice converts to its `data` pointer wherever a pointer is required, discarding length. 
-But, slices are not scalars. You cannot do `if(s)`, `!s` or `s == t`. 
+Slices are not scalars. You cannot do `if(s)`, `!s` or `s == t`. 
 
 The primary purpose of the slice is to enable syntax sugar around slicing. It is explicitly a view of the data. Thus, passing it by value only passes the underlying array by reference.
-The two members (.data and .length) can be accessed manually.
+The two members (.data and .length) can be accessed manually. There is no pointer decay for slices.
 
 It also can basically replace the null terminated string in most contexts. 
 You should use unicode functions where needed though, as chars are not code points.
@@ -668,15 +686,26 @@ int y[] = { 0 };
 slice<mut, int> x = y[...];
 ```
 
-An array lvalue converts implicitly to a slice where a slice is required. The result covers the whole array, as if written `a[...]`.
-
 ### String Literals
 
-C5 supports both C style null terminated strings and Pascal style strings with a separate length. The latter are slices or arrays. 
+Most C libraries expect a null terminated string, and will otherwise read past the end of the string (which may lead to undefined behavior). However, C5 libraries don't need null terminated strings, since they carry the length of the string elsewhere. Using a string which includes the null terminator as part of it may then produce undesired results, like a concatenatation of two null terminated strings having a null byte in the middle.
 
-C5 supports two new prefixes before strings:
-* `p"`: pascal style. No null terminator.
-* `c"`: c style, with a null terminator.
+C5 string literals aim to make porting easier by:
+* Always having the text of the literal (eg, "hello") followed by a zero byte.
+* But whether that zero byte is included in the length of the array depends on whether it is a C style string (yes) or a Pascal string (no).
+
+```C
+// c string includes the null byte in the length of the array
+char x[2] = "a";
+// pascal string does not
+char x[1] = p"a";
+```
+
+This is what Zig, Odin, and C3 do as well.
+
+By default, strings are C-style in C-compatible modes, and Pascal style in C-incompatible modes. If you want to specify the type of the string explicitly, C5 supports two new prefixes before strings:
+* `p"`: pascal style 
+* `c"`: c style
 
 Both of these can be combined with one of the encoding prefixes (`n`, `L`, `u8`, `u`, `U`), eg `pL`, or `cu8`. The p or c must come before the other encoding flags.
 
@@ -685,9 +714,7 @@ It also supports a new prefix:
 
 These prefixes can be used from both C compatible and C incompatible code.
 
-In C-incompatible mode (described below), plain unprefixed string literals are pascal style. In C-compatible, they are c style, as expected.
-
-Additionally, in C-incompatible mode, all strings (both pascal and c) are in UTF8 (the equivalent of C23's u8 strings) unless prefixed with `n`. This means strings are of type unsigned char instead of normal char. Both types of string literal are array typed in both modes. To give an example:
+Additionally, in C-incompatible mode, all strings (both pascal and c) are in UTF8 (the equivalent of C23's u8 strings) unless prefixed with `n`. This means strings are of type unsigned char instead of normal char. Both types of string literal are array typed in both modes. To sum up:
 ```C5
 // c compatible mode
 char x[2] = "a";
@@ -695,8 +722,6 @@ char y[1] = p"a";
 // c incompatible mode
 unsigned char x[1] = "a";
 ```
-
-One footgun here is that in C-incompatible mode, things like `puts("hi")` will read past the end of the string (although it can warn or error due to the encoding mismatch), since there is no null terminator. It is necessary to prefix them: `puts(cn"hi")`. It is generally recommended to use the C5 standard library primitives instead.
 
 ### Destructuring and extending switch
 We introduce destructuring syntax for variable assignments and switches.
@@ -980,7 +1005,7 @@ Suppose we have a call `f<type_args>(args, .overrides=overrides)`. Then:
 1. First, explicit type arguments take precedence. Either the list is omitted, or all arguments must be written, using `auto` for those to be inferred.
 2. 
     Second, we infer from arguments. We unify the parameter type with the argument type structurally. The argument type is used after lvalue->rvalue conversion, with top-level qualifiers dropped. For an array passed by value, element qualifiers are dropped as well. Parameter types are used after any parameter adjustment in the C-compatibility mode of where the function was declared. There are two exceptions:
-    1. A pointer parameter P* matches an array of E or a slice of E by unifying P with E, including its constness.
+    1. A pointer parameter P* matches an array of E by unifying P with E, including its constness.
     2. A slice parameter slice<C, P> matches an array of E by unifying P with E, and C with the constness of E.
 
     Other than that, 
@@ -997,7 +1022,7 @@ Suppose we have a call `f<type_args>(args, .overrides=overrides)`. Then:
 4. Then, we attempt conversions:
     * Once all type parameters have been bound, for argument types that do not match the parameter type we check if we can convert it legally by applying the rules for [const conversion](#covariance-and-contravariance-in-structs). If this fails, we raise an error.
     * At this stage, we also apply implicit data type conversions (eg, int to float) if needed. (Note: in a case where we have `forall<type T>T max(T a, T b)`, `max(2, 1.5f)` and `max(1.5f, 2)` bind different types.) 
-    * Array-to-pointer, slice-to-pointer and array-to-slice conversions are applied at this stage as well.
+    * Array-to-pointer and array-to-slice conversions are applied at this stage as well.
 5. Finally, we search for givens for the remaining implicit parameters:
     * We collect all givens in scope whose type unifies with the parameter. For given functions, we collect those which have the return type unifying with the parameter. We consider givens that can be implicitly const-converted into those of the correct type.
     * The candidate with the deepest scope that unifies is picked. If there are many candidates at the same scope level, we use the implicit argument priority described above. Remaining ambiguity is an error (see [Implicit Argument Priority](#implicit-argument-priority)).

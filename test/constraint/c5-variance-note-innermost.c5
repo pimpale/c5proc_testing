@@ -1,3 +1,0 @@
-forall<type T> struct Vec { T *pData; unsigned long len; };
-int use(int a, const Vec<slice<const, unsigned char>>* repositories);
-int f(Vec<slice<mut, unsigned char>>* v) { return use(1, v); }

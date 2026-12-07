@@ -1,0 +1,38 @@
+//@ block-scope
+error: polymorphic declarations must be at file scope
+//@ modifier-without-forall
+error: expected 'forall' or 'exists' after 'mono' or 'erased'
+//@ cannot-infer
+error: cannot infer type parameter 'T' of 'g'
+//@ conflicting-inference
+error: argument 2 of call to 'pick' has type 'double*', but parameter 'b' has type 'int*' (base types of pointer assignment must be compatible or void)
+//@ const-not-captured
+error: argument 1 of call to 'g' has type 'const int*', but parameter 'p' has type 'int*' (assignment to pointer discards qualifiers)
+//@ distinct-instances
+error: value has type 'Add<double>', but type 'Add<int>' is expected (assignment to struct type must be from compatible type)
+//@ erased-return-by-value
+error: erased function 'byval' cannot return type parameter 'T' by value
+//@ erased-size-in-expression
+error: size parameter 'N' of an erased declaration can only be used in array lengths
+//@ erased-sizeof
+error: sizeof operator applied to incomplete type
+//@ erased-variable-incomplete
+error: object 'value' has incomplete type
+//@ function-missing-arguments
+error: polymorphic function 'g' requires type arguments
+//@ struct-missing-arguments
+error: struct 'Node' requires type arguments
+//@ typedef-missing-arguments
+error: typedef 'Add' requires type arguments
+//@ variable-missing-arguments
+error: polymorphic variable 'zero' requires type arguments
+//@ too-many-arguments
+error: too many type arguments
+//@ type-argument-const
+error: argument for type parameter 'T' cannot be const-qualified; constness is passed with a constness parameter
+//@ size-cannot-infer
+error: cannot infer size parameter 'N' of 'f'
+//@ size-negative
+error: size argument cannot be negative
+//@ size-not-constant
+error: size argument must be an integer constant expression

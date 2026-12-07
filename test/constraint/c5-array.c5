@@ -1,0 +1,12 @@
+//@ assign-const
+void f(void) { const int a[2] = {1, 2}; int b[2]; a = b; }
+//@ assign-length
+void f(void) { int a[2] = {1, 2}; int b[3]; b = a; }
+//@ parameter-unknown-length
+void g(int a[]);
+//@ string-too-long
+unsigned char x[1] = c"a";
+//@ vla
+void f(int n) { int a[n]; }
+//@ countof-pointer
+unsigned long f(int *p) { return countof(p); }

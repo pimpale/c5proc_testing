@@ -2120,16 +2120,26 @@ stringdecl(struct expr *expr)
 	static struct map strings;
 	struct mapkey key;
 	struct decl *d;
-	size_t i;
+	struct type *t;
+	size_t i, n;
 
 	if (!strings.len)
 		mapinit(&strings, 64);
 	assert(expr->kind == EXPRSTRING);
-	mapkey(&key, expr->u.string.data, expr->u.string.size);
+	/*
+	The object always ends with a null terminator, so that it can be
+	passed to C functions. For a Pascal-style string, this is one
+	element past the end of the array.
+	*/
+	t = expr->type;
+	n = expr->u.string.size + expr->u.string.hidden;
+	if (expr->u.string.hidden)
+		t = mkarraytype(t->base, QUALNONE, n);
+	mapkey(&key, expr->u.string.data, n * t->base->size);
 	if (mapput(&strings, &key, &i)) {
-		d = mkdecl("string", DECLOBJECT, expr->type, QUALNONE, LINKNONE);
+		d = mkdecl("string", DECLOBJECT, t, QUALNONE, LINKNONE);
 		d->value = mkglobal(d);
-		emitdata(d, mkinit(0, expr->type->size, (struct bitfield){0}, expr));
+		emitdata(d, mkinit(0, t->size, (struct bitfield){0}, expr));
 		strings.vals[i].p = d;
 	} else {
 		d = strings.vals[i].p;

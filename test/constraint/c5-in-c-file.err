@@ -1,0 +1,6 @@
+//@ tag-from-c-header
+error: unknown type name 'C'; did you mean 'struct C'?
+//@ tag-hidden-in-c
+error: identifier 'P' refers to a variable, not a type
+//@ mono-dependent-unknown-size-array
+error: array of unknown size with element type depending on mono parameters cannot be initialized

@@ -1,1 +1,0 @@
-error: ambiguous givens of type 'Sink<X<mut, mut>>' for implicit parameter 's' of 'put': 'B' and 'A'

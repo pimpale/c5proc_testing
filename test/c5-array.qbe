@@ -1,0 +1,478 @@
+type :array.1 = { w 3 }
+export
+function :array.1 $mk(w %.1) {
+@start.1
+	%.2 =l alloc4 4
+	storew %.1, %.2
+	%.3 =l alloc4 12
+@body.2
+	%.4 =w loadw %.2
+	storew %.4, %.3
+	%.5 =l add %.3, 4
+	%.6 =w loadw %.2
+	%.7 =w add %.6, 1
+	storew %.7, %.5
+	%.8 =l add %.3, 8
+	%.9 =w loadw %.2
+	%.10 =w add %.9, 2
+	storew %.10, %.8
+	ret %.3
+}
+type :array.2 = { w 3 }
+export
+function w $sum(:array.2 %.1) {
+@start.3
+@body.4
+	%.2 =l extsw 0
+	%.3 =l mul %.2, 4
+	%.4 =l add %.1, %.3
+	%.5 =w loadw %.4
+	%.6 =w add %.5, 100
+	storew %.6, %.4
+	%.7 =l extsw 0
+	%.8 =l mul %.7, 4
+	%.9 =l add %.1, %.8
+	%.10 =w loadw %.9
+	%.11 =l extsw 1
+	%.12 =l mul %.11, 4
+	%.13 =l add %.1, %.12
+	%.14 =w loadw %.13
+	%.15 =w add %.10, %.14
+	%.16 =l extsw 2
+	%.17 =l mul %.16, 4
+	%.18 =l add %.1, %.17
+	%.19 =w loadw %.18
+	%.20 =w add %.15, %.19
+	%.21 =w add %.20, 12
+	ret %.21
+}
+export
+function w $psum(l %.1, w %.3) {
+@start.5
+	%.2 =l alloc8 8
+	storel %.1, %.2
+	%.4 =l alloc4 4
+	storew %.3, %.4
+	%.5 =l alloc4 4
+	%.6 =l alloc4 4
+@body.6
+	storew 0, %.5
+	storew 0, %.6
+@for_cond.7
+	%.7 =w loadw %.6
+	%.8 =w loadw %.4
+	%.9 =w csltw %.7, %.8
+	jnz %.9, @for_body.8, @for_join.10
+@for_body.8
+	%.10 =w loadw %.5
+	%.11 =l loadl %.2
+	%.12 =w loadw %.6
+	%.13 =l extsw %.12
+	%.14 =l mul %.13, 4
+	%.15 =l add %.11, %.14
+	%.16 =w loadw %.15
+	%.17 =w add %.10, %.16
+	storew %.17, %.5
+@for_cont.9
+	%.18 =w loadw %.6
+	%.19 =w add %.18, 1
+	storew %.19, %.6
+	jmp @for_cond.7
+@for_join.10
+	%.20 =w loadw %.5
+	ret %.20
+}
+type :slice.3 = { l, l, }
+export
+function w $ssum(:slice.3 %.1) {
+@start.11
+	%.2 =l alloc4 4
+	%.3 =l alloc8 8
+@body.12
+	storew 0, %.2
+	%.4 =l extsw 0
+	storel %.4, %.3
+@for_cond.13
+	%.5 =l loadl %.3
+	%.6 =l add %.1, 8
+	%.7 =l loadl %.6
+	%.8 =w cultl %.5, %.7
+	jnz %.8, @for_body.14, @for_join.16
+@for_body.14
+	%.9 =w loadw %.2
+	%.10 =l add %.1, 0
+	%.11 =l loadl %.10
+	%.12 =l loadl %.3
+	%.13 =l mul %.12, 4
+	%.14 =l add %.11, %.13
+	%.15 =w loadw %.14
+	%.16 =w add %.9, %.15
+	storew %.16, %.2
+@for_cont.15
+	%.17 =l loadl %.3
+	%.18 =l add %.17, 1
+	storel %.18, %.3
+	jmp @for_cond.13
+@for_join.16
+	%.19 =w loadw %.2
+	ret %.19
+}
+data $.Lstring.5 = align 1 { b "hello", z 1, }
+export data $gs = align 8 { l $.Lstring.5, l 5, }
+export data $gmid = align 8 { l $.Lstring.5 + 1, l 3, }
+export data $garr = align 4 { w 1, w 2, w 3, w 4, }
+export data $gsl = align 8 { l $garr, l 4, }
+data $.Lstring.7 = align 1 { b "%d %d %d %d\012\000", }
+type :array.4 = { w 3 }
+data $.Lstring.8 = align 1 { b "%d %d %d\012\000", }
+data $.Lstring.9 = align 1 { b "%lu %d %d %d\012\000", }
+data $.Lstring.10 = align 1 { b "%lu %lu %d %d\012\000", }
+data $.Lstring.11 = align 1 { b "%lu %d %d\012\000", }
+data $.Lstring.12 = align 1 { b "%d %lu %d\012\000", }
+data $.Lstring.13 = align 1 { b "%d %d %lu\012\000", }
+data $.Lstring.14 = align 1 { b "%lu %d %d %lu\012\000", }
+data $.Lstring.15 = align 1 { b "%lu %lu %d\012\000", }
+data $.Lstring.16 = align 1 { b "%lu %c%c%c\012\000", }
+data $.Lstring.17 = align 1 { b "%c%c %lu %lu %lu\012\000", }
+export
+function w $main() {
+@start.17
+	%.1 =l alloc4 12
+	%.10 =l alloc4 12
+	%.36 =l alloc8 16
+	%.39 =l alloc8 16
+	%.43 =l alloc8 16
+	%.46 =l alloc8 16
+	%.52 =l alloc8 16
+	%.58 =l alloc8 16
+	%.60 =l alloc8 16
+	%.61 =l alloc8 16
+	%.74 =l alloc8 16
+	%.81 =l alloc8 8
+	%.84 =l alloc8 8
+	%.120 =l alloc4 12
+	%.140 =l alloc4 12
+	%.149 =l alloc8 8
+	%.160 =l alloc4 16
+	%.177 =l alloc4 4
+	%.178 =l alloc4 12
+	%.235 =l alloc4 24
+	%.266 =l alloc4 2
+@body.18
+	%.2 =:array.1 call extern $mk(w 1)
+	%.3 =w loadw %.2
+	storew %.3, %.1
+	%.4 =l add %.2, 4
+	%.5 =l add %.1, 4
+	%.6 =w loadw %.4
+	storew %.6, %.5
+	%.7 =l add %.4, 4
+	%.8 =l add %.5, 4
+	%.9 =w loadw %.7
+	storew %.9, %.8
+	%.11 =w loadw %.1
+	storew %.11, %.10
+	%.12 =l add %.1, 4
+	%.13 =l add %.10, 4
+	%.14 =w loadw %.12
+	storew %.14, %.13
+	%.15 =l add %.12, 4
+	%.16 =l add %.13, 4
+	%.17 =w loadw %.15
+	storew %.17, %.16
+	%.18 =l extsw 1
+	%.19 =l mul %.18, 4
+	%.20 =l add %.10, %.19
+	storew 50, %.20
+	%.21 =l extsw 1
+	%.22 =l mul %.21, 4
+	%.23 =l add %.1, %.22
+	%.24 =w loadw %.23
+	%.25 =l extsw 1
+	%.26 =l mul %.25, 4
+	%.27 =l add %.10, %.26
+	%.28 =w loadw %.27
+	%.29 =w call extern $sum(:array.4 %.1)
+	%.30 =l extsw 0
+	%.31 =l mul %.30, 4
+	%.32 =l add %.1, %.31
+	%.33 =w loadw %.32
+	%.34 =w call extern $printf(l $.Lstring.7, ..., w %.24, w %.28, w %.29, w %.33)
+	%.35 =w call extern $psum(l %.1, w 3)
+	storel %.1, %.36
+	%.37 =l add %.36, 8
+	storel 3, %.37
+	%.38 =w call extern $ssum(:slice.3 %.36)
+	storel %.10, %.39
+	%.40 =l add %.39, 8
+	storel 3, %.40
+	%.41 =w call extern $ssum(:slice.3 %.39)
+	%.42 =w call extern $printf(l $.Lstring.8, ..., w %.35, w %.38, w %.41)
+	storel %.1, %.43
+	%.44 =l add %.43, 8
+	storel 3, %.44
+	%.45 =w call extern $ssum(:slice.3 %.43)
+	%.47 =l mul 1, 4
+	%.48 =l add %.10, %.47
+	storel %.48, %.46
+	%.49 =l add %.46, 8
+	%.50 =l sub 3, 1
+	storel %.50, %.49
+	%.51 =w call extern $ssum(:slice.3 %.46)
+	storel %.1, %.52
+	%.53 =l add %.52, 8
+	%.54 =l extsw 1
+	%.55 =l add %.54, 1
+	storel %.55, %.53
+	%.56 =w call extern $ssum(:slice.3 %.52)
+	%.57 =w call extern $printf(l $.Lstring.8, ..., w %.45, w %.51, w %.56)
+	storel %.1, %.58
+	%.59 =l add %.58, 8
+	storel 3, %.59
+	%.62 =l add %.58, 0
+	%.63 =l loadl %.62
+	%.64 =l mul 1, 4
+	%.65 =l add %.63, %.64
+	storel %.65, %.61
+	%.66 =l add %.61, 8
+	%.67 =l add %.58, 8
+	%.68 =l loadl %.67
+	%.69 =l sub %.68, 1
+	storel %.69, %.66
+	%.70 =l loadl %.61
+	storel %.70, %.60
+	%.71 =l add %.61, 8
+	%.72 =l add %.60, 8
+	%.73 =l loadl %.71
+	storel %.73, %.72
+	%.75 =l mul 0, 4
+	%.76 =l add %.1, %.75
+	storel %.76, %.74
+	%.77 =l add %.74, 8
+	%.78 =l extsw 1
+	%.79 =l add %.78, 1
+	%.80 =l sub %.79, 0
+	storel %.80, %.77
+	%.82 =l add %.58, 0
+	%.83 =l loadl %.82
+	storel %.83, %.81
+	%.85 =l add %.58, 0
+	%.86 =l loadl %.85
+	storel %.86, %.84
+	%.87 =l add %.58, 8
+	%.88 =l loadl %.87
+	%.89 =l loadl %.81
+	%.90 =l extsw 2
+	%.91 =l mul %.90, 4
+	%.92 =l add %.89, %.91
+	%.93 =w loadw %.92
+	%.94 =l add %.58, 0
+	%.95 =l loadl %.94
+	%.96 =w loadw %.95
+	%.97 =l loadl %.84
+	%.98 =l extsw 1
+	%.99 =l mul %.98, 4
+	%.100 =l add %.97, %.99
+	%.101 =w loadw %.100
+	%.102 =w call extern $printf(l $.Lstring.9, ..., l %.88, w %.93, w %.96, w %.101)
+	%.103 =l add %.60, 8
+	%.104 =l loadl %.103
+	%.105 =l add %.74, 8
+	%.106 =l loadl %.105
+	%.107 =l add %.60, 0
+	%.108 =l loadl %.107
+	%.109 =l extsw 0
+	%.110 =l mul %.109, 4
+	%.111 =l add %.108, %.110
+	%.112 =w loadw %.111
+	%.113 =l add %.60, 0
+	%.114 =l loadl %.113
+	%.115 =l extsw 1
+	%.116 =l mul %.115, 4
+	%.117 =l add %.114, %.116
+	%.118 =w loadw %.117
+	%.119 =w call extern $printf(l $.Lstring.10, ..., l %.104, l %.106, w %.112, w %.118)
+	%.121 =w loadw %.1
+	storew %.121, %.120
+	%.122 =l add %.1, 4
+	%.123 =l add %.120, 4
+	%.124 =w loadw %.122
+	storew %.124, %.123
+	%.125 =l add %.122, 4
+	%.126 =l add %.123, 4
+	%.127 =w loadw %.125
+	storew %.127, %.126
+	%.128 =l extsw 0
+	%.129 =l mul %.128, 4
+	%.130 =l add %.120, %.129
+	storew 9, %.130
+	%.131 =l extsw 0
+	%.132 =l mul %.131, 4
+	%.133 =l add %.120, %.132
+	%.134 =w loadw %.133
+	%.135 =l extsw 0
+	%.136 =l mul %.135, 4
+	%.137 =l add %.1, %.136
+	%.138 =w loadw %.137
+	%.139 =w call extern $printf(l $.Lstring.11, ..., l 12, w %.134, w %.138)
+	%.141 =:array.1 call extern $mk(w 7)
+	%.142 =w loadw %.141
+	storew %.142, %.140
+	%.143 =l add %.141, 4
+	%.144 =l add %.140, 4
+	%.145 =w loadw %.143
+	storew %.145, %.144
+	%.146 =l add %.143, 4
+	%.147 =l add %.144, 4
+	%.148 =w loadw %.146
+	storew %.148, %.147
+	storel %.1, %.149
+	%.150 =l extsw 2
+	%.151 =l mul %.150, 4
+	%.152 =l add %.140, %.151
+	%.153 =w loadw %.152
+	%.154 =l loadl %.149
+	%.155 =l extsw 2
+	%.156 =l mul %.155, 4
+	%.157 =l add %.154, %.156
+	%.158 =w loadw %.157
+	%.159 =w call extern $printf(l $.Lstring.12, ..., w %.153, l 12, w %.158)
+	%.161 =w loadw %.1
+	storew %.161, %.160
+	%.162 =l add %.1, 4
+	%.163 =l add %.160, 4
+	%.164 =w loadw %.162
+	storew %.164, %.163
+	%.165 =l add %.162, 4
+	%.166 =l add %.163, 4
+	%.167 =w loadw %.165
+	storew %.167, %.166
+	%.168 =l add %.160, 12
+	storew 7, %.168
+	%.169 =l add %.160, 0
+	%.170 =l extsw 2
+	%.171 =l mul %.170, 4
+	%.172 =l add %.169, %.171
+	%.173 =w loadw %.172
+	%.174 =l add %.160, 12
+	%.175 =w loadw %.174
+	%.176 =w call extern $printf(l $.Lstring.13, ..., w %.173, w %.175, l 3)
+	storew 1, %.177
+	%.179 =w loadw %.177
+	jnz %.179, @cond_true.19, @cond_false.20
+@cond_true.19
+	jmp @cond_join.21
+@cond_false.20
+@cond_join.21
+	%.180 =l phi @cond_true.19 %.1, @cond_false.20 %.10
+	%.181 =w loadw %.180
+	storew %.181, %.178
+	%.182 =l add %.180, 4
+	%.183 =l add %.178, 4
+	%.184 =w loadw %.182
+	storew %.184, %.183
+	%.185 =l add %.182, 4
+	%.186 =l add %.183, 4
+	%.187 =w loadw %.185
+	storew %.187, %.186
+	%.188 =l extsw 1
+	%.189 =l mul %.188, 4
+	%.190 =l add %.178, %.189
+	storew 77, %.190
+	%.191 =l extsw 1
+	%.192 =l mul %.191, 4
+	%.193 =l add %.178, %.192
+	%.194 =w loadw %.193
+	%.195 =l extsw 1
+	%.196 =l mul %.195, 4
+	%.197 =l add %.1, %.196
+	%.198 =w loadw %.197
+	%.199 =w call extern $printf(l $.Lstring.14, ..., l 12, w %.194, w %.198, l 12)
+	%.200 =l add extern $gs, 8
+	%.201 =l loadl %.200
+	%.202 =l add extern $gsl, 8
+	%.203 =l loadl %.202
+	%.204 =l add extern $gsl, 0
+	%.205 =l loadl %.204
+	%.206 =l extsw 3
+	%.207 =l mul %.206, 4
+	%.208 =l add %.205, %.207
+	%.209 =w loadw %.208
+	%.210 =w call extern $printf(l $.Lstring.15, ..., l %.201, l %.203, w %.209)
+	%.211 =l add extern $gmid, 8
+	%.212 =l loadl %.211
+	%.213 =l add extern $gmid, 0
+	%.214 =l loadl %.213
+	%.215 =l extsw 0
+	%.216 =l mul %.215, 1
+	%.217 =l add %.214, %.216
+	%.218 =w loadub %.217
+	%.219 =w extub %.218
+	%.220 =l add extern $gmid, 0
+	%.221 =l loadl %.220
+	%.222 =l extsw 1
+	%.223 =l mul %.222, 1
+	%.224 =l add %.221, %.223
+	%.225 =w loadub %.224
+	%.226 =w extub %.225
+	%.227 =l add extern $gmid, 0
+	%.228 =l loadl %.227
+	%.229 =l extsw 2
+	%.230 =l mul %.229, 1
+	%.231 =l add %.228, %.230
+	%.232 =w loadub %.231
+	%.233 =w extub %.232
+	%.234 =w call extern $printf(l $.Lstring.16, ..., l %.212, w %.219, w %.226, w %.233)
+	%.236 =w loadw %.1
+	storew %.236, %.235
+	%.237 =l add %.1, 4
+	%.238 =l add %.235, 4
+	%.239 =w loadw %.237
+	storew %.239, %.238
+	%.240 =l add %.237, 4
+	%.241 =l add %.238, 4
+	%.242 =w loadw %.240
+	storew %.242, %.241
+	%.243 =l add %.235, 12
+	%.244 =w loadw %.10
+	storew %.244, %.243
+	%.245 =l add %.10, 4
+	%.246 =l add %.243, 4
+	%.247 =w loadw %.245
+	storew %.247, %.246
+	%.248 =l add %.245, 4
+	%.249 =l add %.246, 4
+	%.250 =w loadw %.248
+	storew %.250, %.249
+	%.251 =l extsw 0
+	%.252 =l mul %.251, 12
+	%.253 =l add %.235, %.252
+	%.254 =l extsw 0
+	%.255 =l mul %.254, 4
+	%.256 =l add %.253, %.255
+	%.257 =w loadw %.256
+	%.258 =l extsw 1
+	%.259 =l mul %.258, 12
+	%.260 =l add %.235, %.259
+	%.261 =l extsw 1
+	%.262 =l mul %.261, 4
+	%.263 =l add %.260, %.262
+	%.264 =w loadw %.263
+	%.265 =w call extern $printf(l $.Lstring.13, ..., w %.257, w %.264, l 2)
+	%.267 =l add %.266, 0
+	storeb 104, %.267
+	%.268 =l add %.266, 1
+	storeb 105, %.268
+	%.269 =l extsw 0
+	%.270 =l mul %.269, 1
+	%.271 =l add %.266, %.270
+	%.272 =w loadub %.271
+	%.273 =w extub %.272
+	%.274 =l extsw 1
+	%.275 =l mul %.274, 1
+	%.276 =l add %.266, %.275
+	%.277 =w loadub %.276
+	%.278 =w extub %.277
+	%.279 =w call extern $printf(l $.Lstring.17, ..., w %.273, w %.278, l 3, l 4, l 0)
+	ret 0
+}

@@ -1,1 +1,0 @@
-forall<covariant(Q) type T> struct Y { const T* d; };

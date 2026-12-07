@@ -1,0 +1,40 @@
+//@ missing-constness
+error: expected 'const', 'mut', or constness parameter as the first argument of 'slice'
+//@ element-const
+error: slice element type cannot be const-qualified; constness is the first argument of 'slice'
+//@ element-type
+error: value has type 'slice<mut, int>', but type 'slice<mut, long>' is expected (assignment to struct type must be from compatible type)
+//@ init-string
+error: value has type 'unsigned char[4]', but type 'slice<mut, int>' is expected (assignment to struct type must be from compatible type)
+//@ from-array-value
+error: value has type 'int[2]', but type 'slice<const, int>' is expected (only an array object of known length converts to a slice)
+//@ from-const-array
+error: value has type 'const int[2]', but type 'slice<mut, int>' is expected (the types are const variants, but do not convert)
+note: 'slice<const, int>' does not convert to 'slice<mut, int>': parameter 'C' of 'slice' is marked 'covariant', so it only converts from mut to const
+//@ remove-const
+error: value has type 'slice<const, int>', but type 'slice<mut, int>' is expected (the types are const variants, but do not convert)
+note: 'slice<const, int>' does not convert to 'slice<mut, int>': parameter 'C' of 'slice' is marked 'covariant', so it only converts from mut to const
+//@ of-slice-mut
+error: value has type 'slice<mut, slice<mut, int>>', but type 'slice<mut, slice<const, int>>' is expected (the types are const variants, but do not convert)
+note: 'slice<mut, slice<mut, int>>' does not convert to 'slice<mut, slice<const, int>>': parameter 'T' of 'slice' is marked 'covariant(C)', so its arguments can only differ when 'C' is const
+//@ to-pointer
+error: argument 1 of call to 'g' has type 'slice<const, int>', but parameter 'p' has type 'const int*' (assignment to pointer must be from pointer or null pointer constant)
+note: a slice does not convert to a pointer; use its '.data' member
+//@ infer-pointer
+error: cannot infer type arguments of 'first' from argument 1: it has type 'slice<mut, int>', which is inconsistent with parameter type 'T*' and the earlier arguments
+note: a slice does not convert to a pointer; use its '.data' member
+//@ not-scalar
+error: controlling expression of if statement must have scalar type
+//@ pointer-unbounded
+error: slice of a pointer requires an upper bound
+//@ conditional-slice-array
+error: operands of conditional operator have types 'slice<const, unsigned char>' and 'unsigned char[2]', which cannot be combined
+note: an array is not converted to a slice here, as neither operand gives the type of the result; slice it and give the slice that type: '(slice<const, unsigned char>)x[...]'
+//@ conditional-slice-nested-arrays
+error: operands of conditional operator have types 'slice<const, unsigned char>' and 'unsigned char*', which cannot be combined
+note: one operand is a slice and the other is a pointer, which has no length and so does not convert to a slice
+note: the pointer is the result of a nested conditional operator, which gives a pointer when it chooses between arrays; make each operand of the nested one a slice of that type: '(slice<const, unsigned char>)x[...]'
+//@ initializer-type-mismatch
+error: value has type 'slice<mut, unsigned char>', but type 'V' is expected (an initializer for a struct or union must be brace-enclosed or have a compatible type)
+//@ string-pascal-pointer
+error: argument 1 of call to 'puts' has type 'unsigned char*', but parameter has type 'const char*' (base types of pointer assignment must be compatible or void)

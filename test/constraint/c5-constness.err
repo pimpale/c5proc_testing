@@ -1,0 +1,27 @@
+//@ write
+error: assignment to const qualified object
+//@ discard-in-body
+error: value has type 'C char*', but type 'char*' is expected (assignment to pointer discards qualifiers)
+//@ explicit-mut
+error: argument 1 of call to 'find' has type 'const char*', but parameter 's' has type 'char*' (assignment to pointer discards qualifiers)
+//@ inferred-const-result
+error: value has type 'const char*', but type 'char*' is expected (assignment to pointer discards qualifiers)
+//@ invariant-conflict
+error: argument 1 of call to 'swap_ptrs' has type 'int**', but parameter 'a' has type 'const int**' (the types are const variants, but do not convert)
+note: 'int**' does not convert to 'const int**': the pointed-to type differs, and could be written through the result; only a pointer to const converts this way
+//@ callback-needs-mut
+error: argument 1 of call to 'each' has type 'int(*)(int*)', but parameter 'cb' has type 'int(*)(const int*)' (the types are const variants, but do not convert)
+note: 'int(int*)' does not convert to 'int(const int*)': parameter 1 would have to convert from 'const int*' to 'int*'
+//@ distinct-struct-instances
+error: argument 1 of call to 'f' has type 'V<const>', but parameter 'v' has type 'V<mut>' (the types are const variants, but do not convert)
+note: 'V<const>' does not convert to 'V<mut>': parameter 'C' of 'V' is not marked 'covariant' or 'contravariant', and its arguments differ
+//@ not-a-value
+error: constness parameter 'C' is not a value
+//@ type-argument-is-constness
+error: 'C' is a constness parameter, not a type, but parameter 'T' of 'V' is a type parameter
+//@ function-pointer-add-parameter-const
+error: value has type 'int(*)(int*)', but type 'int(*)(const int*)' is expected (the types are const variants, but do not convert)
+note: 'int(int*)' does not convert to 'int(const int*)': parameter 1 would have to convert from 'const int*' to 'int*'
+//@ function-pointer-remove-result-const
+error: value has type 'const int*(*)(int*)', but type 'int*(*)(int*)' is expected (the types are const variants, but do not convert)
+note: 'const int*(int*)' does not convert to 'int*(int*)': the result would have to convert from 'const int*' to 'int*'

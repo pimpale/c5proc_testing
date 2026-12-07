@@ -1,2 +1,0 @@
-error: argument 2 of call to 'use' has type 'Vec<slice<mut, unsigned char>>*', but parameter 'repositories' has type 'const Vec<slice<const, unsigned char>>*' (the types are const variants, but do not convert)
-note: 'Vec<slice<mut, unsigned char>>' does not convert to 'Vec<slice<const, unsigned char>>': parameter 'T' of 'Vec' is not marked 'covariant' or 'contravariant', and its arguments differ

@@ -1,1 +1,0 @@
-unsigned long f(int *p) { return countof(p); }

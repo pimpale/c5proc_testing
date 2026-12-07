@@ -1,2 +1,0 @@
-error: value has type 'void(*)(int*)', but type 'void(*)(const int*)' is expected (the types are const variants, but do not convert)
-note: 'void(int*)' does not convert to 'void(const int*)': parameter 1 would have to convert from 'const int*' to 'int*'

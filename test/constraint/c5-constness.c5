@@ -1,0 +1,32 @@
+//@ write
+forall<constness C> void f(C char *s) { *s = 0; }
+//@ discard-in-body
+forall<constness C> char *f(C char *s) { char *u = s; return u; }
+//@ explicit-mut
+forall<constness C> C char *find(C char *s, int c);
+char *g(const char *cs) { return find<mut>(cs, 1); }
+//@ inferred-const-result
+forall<constness C> C char *find(C char *s, int c);
+char *g(const char *cs) { char *p = find(cs, 1); return p; }
+//@ invariant-conflict
+forall<constness C> void swap_ptrs(C int** a, C int** b);
+void f(int** m, const int** c) { swap_ptrs(m, c); }
+//@ callback-needs-mut
+forall<constness C> void each(int (*cb)(C int*), C int* p);
+int wr(int*);
+void f(const int* p) { each(wr, p); }
+//@ distinct-struct-instances
+forall<constness C> struct V { C char *p; };
+void f(struct V<mut> v);
+void g(struct V<const> v) { f(v); }
+//@ not-a-value
+forall<constness C> int f(C char *s) { return C; }
+//@ type-argument-is-constness
+forall<constness C, type T> struct V { C T *p; }; forall<constness C> void f(V<C, C> *p);
+//@ function-pointer-add-parameter-const
+int wr(int* v);
+int (*ok)(int*) = wr;
+int (*f)(const int*) = wr;
+//@ function-pointer-remove-result-const
+const int* rd(int* v);
+int* (*f)(int*) = rd;

@@ -1,0 +1,25 @@
+//@ member-access
+error: member 'use' has an existential type, so it can only be accessed by destructuring
+//@ distinct-values
+error: argument 1 has type 'D#2*', but parameter has type 'D#1*' (base types of pointer assignment must be compatible or void)
+//@ inconsistent-initializer
+error: member 'use' of type 'void(*)(D*)' is initialized with a value of type 'void(*)(Y*)', but member 'data', initialized with a value of type 'X*', determined existential parameter 'D' of struct 'A' to be 'X'
+//@ erased-by-value
+error: struct member 'state' has incomplete type
+//@ mono
+error: mono exists is not supported
+//@ on-function
+error: exists can only be used in struct and union declarations
+//@ size-parameter
+error: exists parameters must be type or constness parameters
+//@ constness-write
+error: assignment to const qualified object
+//@ constness-remove
+error: value has type '?const1 int*', but type 'int*' is expected (assignment to pointer discards qualifiers)
+//@ constness-distinct-values
+error: argument 1 has type '?const2 int*', but parameter has type '?const1 int*' (assignment to pointer discards qualifiers)
+//@ constness-function-needs-mut
+error: value has type 'void(*)(int*)', but type 'void(*)(const int*)' is expected (the types are const variants, but do not convert)
+note: 'void(int*)' does not convert to 'void(const int*)': parameter 1 would have to convert from 'const int*' to 'int*'
+//@ constness-init-order
+error: member 'p' is initialized with a value of type 'const int*', which makes existential constness 'C' const, after member 'w' was initialized with it not const; initialize 'p' first

@@ -1,2 +1,0 @@
-error: value has type 'Bar<mut>', but type 'Bar<const>' is expected (the types are const variants, but do not convert)
-note: 'Bar<mut>' does not convert to 'Bar<const>': parameter 'C' of 'Bar' is marked 'contravariant', so it only converts from const to mut

@@ -1,1 +1,0 @@
-error: parameter 'C' of 'Cell' is declared 'covariant', but member 'pp' uses it in an invariant position

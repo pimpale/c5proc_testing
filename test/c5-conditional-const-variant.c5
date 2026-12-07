@@ -1,0 +1,22 @@
+forall<covariant constness C>
+struct F { C int *e; };
+forall<covariant constness A, covariant constness B>
+struct G { A int *a; B int *b; };
+
+slice<const, unsigned char> cs;
+slice<mut, unsigned char> ms;
+F<mut> fm;
+F<const> fc;
+int use(slice<const, unsigned char>);
+
+unsigned long f(int c) {
+	slice<const, unsigned char> a = c ? cs : ms;
+	slice<const, unsigned char> b = c ? ms : cs;
+	return a.length + b.length + (c ? ms[1 ... 2] : cs).length + use(c ? ms : cs);
+}
+
+const int *g(int c) {
+	F<const> x = c ? fm : fc;
+	const F<const> *q = &fc, *p = c ? &fm : q;
+	return (1 ? fm : fc).e == x.e ? p->e : 0;
+}

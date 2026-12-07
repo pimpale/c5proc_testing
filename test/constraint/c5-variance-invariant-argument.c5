@@ -1,3 +1,0 @@
-forall<covariant constness C> struct Foo { C int* elem; };
-forall<type T> struct Vec { T* data; unsigned long len; };
-void f(Vec<Foo<mut>> m) { Vec<Foo<const>> c = m; }

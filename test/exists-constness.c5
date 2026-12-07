@@ -40,3 +40,6 @@ int main(void) {
 	printf(cn"%d %d %d\n", counter.n, a, b);
 	return 0;
 }
+exists<constness C> struct S { C int* p; void (*w)(C int*); };
+void wr(int*); void rd(const int*); extern const int ci; extern int mi;
+S ok1 = { &mi, wr }; S ok2 = { &ci, rd }; S ok3 = { &mi, rd };

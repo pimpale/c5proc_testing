@@ -9,7 +9,7 @@
 # conflict with the qbe package.
 
 pkgname=c5proc
-pkgver=r36.cc4b1ab.q330c481.df648124
+pkgver=r37.29c3d93.q330c481.ddeec38b
 pkgrel=1
 pkgdesc='C5 compiler (cproc with structured polymorphism), using a QBE fork with COMDAT support'
 arch=('x86_64')

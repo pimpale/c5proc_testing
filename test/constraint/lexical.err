@@ -1,0 +1,18 @@
+//@ delimited-escape-bad-digit
+error: invalid digit in delimited escape sequence, or missing '}'
+//@ delimited-escape-empty
+error: delimited escape sequence has no digits
+//@ delimited-escape-out-of-range
+error: character constant escape is out of range
+//@ delimited-escape-surrogate
+error: \u{d800} in string literal is not a Unicode scalar value
+//@ delimited-escape-unterminated
+error: invalid digit in delimited escape sequence, or missing '}'
+//@ escape-octal-letter-undelimited
+error: invalid escape sequence
+//@ octal-constant-bad-digit
+error: invalid integer constant suffix '8'
+//@ octal-constant-no-digits
+error: invalid integer constant '0o'
+//@ preprocess-macro-paste-invalid
+error: pasting '+' and '/' does not give a valid preprocessing token

@@ -195,11 +195,25 @@ function w $main() {
 	%.75 =w call extern $printf(l $.Lstring.7, ..., w %.50, w %.52, w %.55, w %.58, w %.59, w %.60, w %.63, w %.71, w %.74)
 	ret 0
 }
+type :.5 = { l, l, }
+type :U.6 = { { l } { l } }
+type :.7 = { l, l, }
+type :U.8 = { { l } { l } }
+export
+function w $g(:.5 %.1, :U.6 %.2, l %.3) {
+@start.17
+	%.4 =l alloc8 8
+	storel %.3, %.4
+@body.18
+	%.5 =l loadl %.4
+	%.6 =w call extern $use(:.7 %.1, :U.8 %.2, l %.5)
+	ret %.6
+}
 export comdat
 function $"vec_push<Foo<>>"(l %.1, :Foo.3 %.3) {
-@start.17
+@start.19
 	%.2 =l alloc8 8
 	storel %.1, %.2
-@body.18
+@body.20
 	ret
 }

@@ -1,2 +1,0 @@
-error: value has type 'Foo<const>', but type 'Foo<mut>' is expected (the types are const variants, but do not convert)
-note: 'Foo<const>' does not convert to 'Foo<mut>': parameter 'C' of 'Foo' is marked 'covariant', so it only converts from mut to const

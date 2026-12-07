@@ -1,1 +1,0 @@
-forall<covariant constness C> struct Cell { C int** pp; };

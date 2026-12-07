@@ -1,2 +1,0 @@
-mono forall<size N> unsigned long f(void) { return N; }
-unsigned long g(int n) { return f<n>(); }

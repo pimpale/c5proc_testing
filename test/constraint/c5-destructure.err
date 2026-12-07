@@ -1,0 +1,12 @@
+//@ scalar
+error: destructured value must be a struct or union
+//@ too-many
+error: pattern has more elements than the struct has members
+//@ type
+error: binding 'a' has a type that is incompatible with the member it is bound to
+//@ binding-is-variable
+error: identifier 'x' refers to a variable, not a type
+//@ switch-pattern-integer
+error: 'case' label with a pattern must be in a switch on a struct or union
+//@ switch-pattern-no-block
+error: 'case' label that binds names must be followed by a block

@@ -1,3 +1,0 @@
-forall<constness C> struct V { C char *p; };
-void f(struct V<mut> v);
-void g(struct V<const> v) { f(v); }

@@ -1,2 +1,0 @@
-error: value has type 'Vec<Foo<mut>>', but type 'Vec<Foo<const>>' is expected (the types are const variants, but do not convert)
-note: 'Vec<Foo<mut>>' does not convert to 'Vec<Foo<const>>': parameter 'T' of 'Vec' is not marked 'covariant' or 'contravariant', and its arguments differ

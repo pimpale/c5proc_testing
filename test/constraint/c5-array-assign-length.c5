@@ -1,1 +1,0 @@
-void f(void) { int a[2] = {1, 2}; int b[3]; b = a; }

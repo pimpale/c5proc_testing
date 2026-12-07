@@ -1,0 +1,29 @@
+//@ implicit-no-given
+error: no given of type 'long' found for implicit parameter 'scale' of 'f'
+//@ implicit-ambiguous
+error: ambiguous givens of type 'long' for implicit parameter 'scale' of 'f': 'y' and 'x'
+//@ implicit-positional
+error: too many arguments for function call to 'f': expected 1, but got 2
+error: no given of type 'long' found for implicit parameter 'scale' of 'f'
+//@ typedef
+error: typedef 'T' cannot be given
+//@ const-variants-ambiguous
+error: ambiguous givens of type 'Sink<X<mut, mut>>' for implicit parameter 's' of 'put': 'B' and 'A'
+//@ nonterminating
+error: resolving implicit parameter 'a' of 'mkb' with given function 'mka' does not terminate
+note: given function 'mkb' is called for implicit parameter 'b' of 'mka', of type 'const B*'
+note: given function 'mka' is called for implicit parameter 'a' of 'f', of type 'const A*'
+//@ premise-chain
+error: no given of type 'const Drop<int>*' found for implicit parameter 'inner_vt' of 'DERIVED_DROP_VEC<int>'
+note: given function 'DERIVED_DROP_VEC' is called for implicit parameter 'inner_vt' of 'DERIVED_DROP_VEC<Vec<int>>', of type 'const Drop<Vec<int>>*'
+note: given function 'DERIVED_DROP_VEC' is called for implicit parameter 'drop_vt' of 'drop', of type 'const Drop<Vec<Vec<int>>>*'
+//@ premise-complexity
+error: premise 'e' of given function 'shrink' is more complex than its result
+//@ named-missing
+error: not enough arguments for function call to 'f': no argument for parameter 'a' of type 'int'
+//@ named-duplicate
+error: parameter 'a' is given more than one argument
+//@ named-positional-after
+error: positional argument after named argument
+//@ named-unknown-parameter
+error: function has no parameter named 'b'

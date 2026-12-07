@@ -1,1 +1,0 @@
-exists<covariant type D> struct E { D* d; };

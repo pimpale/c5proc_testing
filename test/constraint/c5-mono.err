@@ -1,0 +1,22 @@
+//@ undefined
+error: mono function 'swap' is used but not defined in this translation unit
+//@ variable-undefined
+error: mono variable 'zero' is used but not defined in this translation unit
+//@ erased-arguments
+error: mono function 'swap' cannot be instantiated with erased type parameters
+//@ variable-erased-arguments
+error: mono variable 'zero' cannot be instantiated with erased type parameters
+//@ erased-layout
+error: object 'v' has incomplete type
+//@ erased-member-access
+error: '->' operator applied to incomplete struct/union type
+//@ opaque-arithmetic
+error: invalid operands to '+' operator
+//@ braced-type-parameter
+error: braces around initializer for type parameter 'T'
+//@ plain-struct-dependent-member
+error: member 'a' with type depending on mono parameters requires a mono forall struct
+//@ static-assert-failure
+error: static assertion failed: type too large
+note: in instantiation of 'bytes<big>'
+note: in instantiation of 'wrap<big>'

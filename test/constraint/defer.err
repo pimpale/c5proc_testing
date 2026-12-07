@@ -1,0 +1,14 @@
+//@ break
+error: 'break' statement must not exit a deferred block
+//@ continue
+error: 'continue' statement must not exit a deferred block
+//@ return
+error: 'return' statement must not be in a deferred block
+//@ case
+error: 'case' label must not be in the scope of a defer statement in its switch
+//@ goto-in
+error: 'goto' must not jump into or out of a deferred block
+//@ goto-out
+error: 'goto' must not jump into or out of a deferred block
+//@ goto-past
+error: 'goto' must not jump into the scope of a defer statement

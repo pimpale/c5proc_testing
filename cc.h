@@ -340,6 +340,8 @@ enum layoutkind {
 struct stringlit {
 	size_t size;
 	void *data;
+	/* whether data has a null terminator after its size elements (a Pascal-style string) */
+	bool hidden;
 };
 
 struct expr {

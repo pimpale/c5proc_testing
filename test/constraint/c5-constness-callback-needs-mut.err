@@ -1,2 +1,0 @@
-error: argument 1 of call to 'each' has type 'int(*)(int*)', but parameter 'cb' has type 'int(*)(const int*)' (the types are const variants, but do not convert)
-note: 'int(int*)' does not convert to 'int(const int*)': parameter 1 would have to convert from 'const int*' to 'int*'

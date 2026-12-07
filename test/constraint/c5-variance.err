@@ -1,0 +1,45 @@
+//@ remove-const
+error: value has type 'Foo<const>', but type 'Foo<mut>' is expected (the types are const variants, but do not convert)
+note: 'Foo<const>' does not convert to 'Foo<mut>': parameter 'C' of 'Foo' is marked 'covariant', so it only converts from mut to const
+//@ contravariant-add-const
+error: value has type 'Bar<mut>', but type 'Bar<const>' is expected (the types are const variants, but do not convert)
+note: 'Bar<mut>' does not convert to 'Bar<const>': parameter 'C' of 'Bar' is marked 'contravariant', so it only converts from const to mut
+//@ pointer-to-mut
+error: value has type 'Foo<mut>*', but type 'Foo<const>*' is expected (the types are const variants, but do not convert)
+note: 'Foo<mut>*' does not convert to 'Foo<const>*': the pointed-to type differs, and could be written through the result; only a pointer to const converts this way
+//@ invariant-argument
+error: value has type 'Vec<Foo<mut>>', but type 'Vec<Foo<const>>' is expected (the types are const variants, but do not convert)
+note: 'Vec<Foo<mut>>' does not convert to 'Vec<Foo<const>>': parameter 'T' of 'Vec' is not marked 'covariant' or 'contravariant', and its arguments differ
+//@ note-innermost
+error: argument 2 of call to 'use' has type 'Vec<slice<mut, unsigned char>>*', but parameter 'repositories' has type 'const Vec<slice<const, unsigned char>>*' (the types are const variants, but do not convert)
+note: 'Vec<slice<mut, unsigned char>>' does not convert to 'Vec<slice<const, unsigned char>>': parameter 'T' of 'Vec' is not marked 'covariant' or 'contravariant', and its arguments differ
+//@ conditional-convert-mut
+error: value has type 'Vec2<mut, Foo<mut>>', but type 'Vec2<mut, Foo<const>>' is expected (the types are const variants, but do not convert)
+note: 'Vec2<mut, Foo<mut>>' does not convert to 'Vec2<mut, Foo<const>>': parameter 'T' of 'Vec2' is marked 'covariant(C)', so its arguments can only differ when 'C' is const
+//@ marker-invariant-position
+error: parameter 'C' of 'Cell' is declared 'covariant', but member 'pp' uses it in an invariant position
+//@ marker-substruct-invariant
+error: parameter 'C' of 'Doc' is declared 'covariant', but member 'scratch' uses it in an invariant position
+//@ marker-negative-position
+error: parameter 'C' of 'Doc' is declared 'covariant', but member 'printer' uses it in a negative position
+//@ marker-positive-position
+error: parameter 'T' of 'Src' is declared 'contravariant', but member 'make' uses it in a positive position
+//@ marker-function
+error: parameter 'C' of 'find' cannot be marked 'covariant': only parameters of a struct or union can be
+//@ marker-exists
+error: exists parameter 'D' cannot be marked 'covariant'
+//@ marker-size
+error: size parameter cannot be marked 'covariant'
+//@ conditional-mut-argument
+error: parameter 'C' of 'B' is declared 'covariant', but member 'v' uses it in an invariant position
+//@ conditional-not-constness
+error: 'Q' is not a constness parameter of this declaration, so the variance of 'T' cannot depend on it
+//@ conditional-pointee
+error: parameter 'T' of 'Y' is declared 'covariant', but member 'd' uses it in a position that is only covariant when 'C' is const
+//@ conditional-unconditional-marker
+error: parameter 'E' of 'G' is declared 'covariant', but member 'v' uses it in a position that is only covariant when 'C' is const
+//@ cast-struct-not-variant
+error: cast to 'Other' must be from a const variant of it, but the operand has type 'Foo<mut>'
+//@ conditional-const-variant-incomparable
+error: operands of conditional operator have types 'G<const, mut>' and 'G<mut, const>', which cannot be combined
+note: the types are const variants, but neither converts to the other; cast both operands to the type that is wanted

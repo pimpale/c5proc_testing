@@ -1,0 +1,27 @@
+int printf(const char *, ...);
+struct P { int x, y; };
+P mkp(int a) { return { a, a + 1 }; }
+int next(void) { static int n; return ++n; }
+void bump(int *p) { *p += 10; }
+int sum(const P *p) { return p->x + p->y; }
+typeof(int[2]) mka(int a) { int r[2] = {a, a * 2}; return r; }
+mono forall<type T> T id(T x) { return x; }
+mono forall<type T> T held(T x) { T *p = &id(x); return *p; }
+int main(void) {
+	/* each '&' of a value makes its own object, which can be written and lives to the end of the block */
+	int *a = &next(), *b = &next();
+	bump(a);
+	printf(cn"%d %d %d\n", *a, *b, sum(&mkp(3)));
+	int x = 4;
+	int *c = &(x + 1), *d = &x++;
+	*c += 1;
+	printf(cn"%d %d %d\n", *c, *d, x);
+	typeof(int[2]) *arr = &mka(7);
+	P *pp = &mkp(1);
+	pp->x = 9;
+	printf(cn"%d %d %d\n", (*arr)[1], pp->x, held(21));
+	int t = 0;
+	for (int i = 0; i < 3; i++) { int *q = &next(); t += *q; }
+	printf(cn"%d\n", t);
+	return 0;
+}

@@ -1,1 +1,0 @@
-int g(slice<mut, int> s); int f(void) { int a[2] = {1, 2}; slice<mut, long> s = a[...]; return 0; }

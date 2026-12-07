@@ -1,1 +1,0 @@
-error: argument 2 of call to 'pick' has type 'double*', but parameter 'b' has type 'int*' (base types of pointer assignment must be compatible or void)

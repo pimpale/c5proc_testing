@@ -137,6 +137,8 @@ arrayunqual(struct type *t)
 }
 
 static struct expr *slicedata(struct expr *);
+static void slicenote(struct type *);
+static const char slicenotestr[] = "a slice does not convert to a pointer; use its '.data' member";
 static struct expr *mkslice(struct scope *, struct expr *, struct expr *, struct expr *);
 
 /* the type of the slice that covers the array e, or NULL if it has none */
@@ -237,9 +239,11 @@ mkunaryexpr(enum tokenkind op, struct expr *base)
 		expr->op = op;
 		return expr;
 	case TMUL:
-		base = slicedata(base);
-		if (base->type->kind != TYPEPOINTER)
-			error(&tok.loc, "cannot dereference non-pointer");
+		if (base->type->kind != TYPEPOINTER) {
+			softerror(&tok.loc, "cannot dereference non-pointer");
+			slicenote(base->type);
+			exit(1);
+		}
 		if (base->kind == EXPRUNARY && base->op == TBAND && base->base->kind != EXPRSTRING && (base->base->lvalue || base->base->type->kind != TYPEARRAY)) {
 			type = base->type->base;
 			expr = base->base;
@@ -303,9 +307,6 @@ assigncheck(struct expr *e, struct type *t)
 	assignnote = NULL;
 	et = e->type;
 	arr = exprunarray(e);
-	/* a slice converts to the pointer to its elements */
-	if (t->kind == TYPEPOINTER && typeisslice(et))
-		et = et->u.structunion.members->type;
 	/* an array converts to the slice that covers it */
 	if (typeisslice(t) && arr) {
 		et = arrayslicetype(arr);
@@ -320,8 +321,11 @@ assigncheck(struct expr *e, struct type *t)
 	case TYPEPOINTER:
 		if (nullpointer(e))
 			break;
-		if (et->kind != TYPEPOINTER)
+		if (et->kind != TYPEPOINTER) {
+			if (typeisslice(et))
+				assignnote = slicenotestr;
 			return "assignment to pointer must be from pointer or null pointer constant";
+		}
 		if (t->base != &typevoid && et->base != &typevoid && !typecompatible(t->base, et->base)) {
 			/* a pointer converts to a pointer to a const variant of its target where that is safe */
 			if (!typeconstvariant(t->base, et->base))
@@ -401,9 +405,6 @@ exprassign(struct expr *e, struct type *t)
 		return assignrecover(t);
 	}
 	switch (t->kind) {
-	case TYPEPOINTER:
-		e = slicedata(e);
-		break;
 	case TYPESTRUCT:
 	case TYPEUNION:
 		if (typeisslice(t) && exprunarray(e))
@@ -504,10 +505,6 @@ mkbinaryexpr(struct location *loc, enum tokenkind op, struct expr *l, struct exp
 	struct type *t = NULL;
 	enum typeprop lp, rp;
 
-	if (op == TADD || op == TSUB) {
-		l = slicedata(l);
-		r = slicedata(r);
-	}
 	lp = l->type->prop;
 	rp = r->type->prop;
 	switch (op) {
@@ -573,8 +570,12 @@ mkbinaryexpr(struct location *loc, enum tokenkind op, struct expr *l, struct exp
 		}
 		if (r->type->kind == TYPEPOINTER)
 			e = l, l = r, r = e, rp = lp;
-		if (l->type->kind != TYPEPOINTER || !(rp & PROPINT))
-			error(loc, "invalid operands to '+' operator");
+		if (l->type->kind != TYPEPOINTER || !(rp & PROPINT)) {
+			softerror(loc, "invalid operands to '+' operator");
+			slicenote(l->type);
+			slicenote(r->type);
+			exit(1);
+		}
 		t = l->type;
 		if (t->base->incomplete || t->base->kind == TYPEFUNC)
 			error(loc, "pointer operand to '+' must be to complete object type");
@@ -585,8 +586,12 @@ mkbinaryexpr(struct location *loc, enum tokenkind op, struct expr *l, struct exp
 			t = commonreal(&l, &r);
 			break;
 		}
-		if (l->type->kind != TYPEPOINTER || !(rp & PROPINT) && r->type->kind != TYPEPOINTER)
-			error(loc, "invalid operands to '-' operator");
+		if (l->type->kind != TYPEPOINTER || !(rp & PROPINT) && r->type->kind != TYPEPOINTER) {
+			softerror(loc, "invalid operands to '-' operator");
+			slicenote(l->type);
+			slicenote(r->type);
+			exit(1);
+		}
 		if (l->type->base->incomplete || l->type->base->kind == TYPEFUNC)
 			error(loc, "pointer operand to '-' must be to complete object type");
 		if (rp & PROPINT) {
@@ -846,7 +851,7 @@ stringconcat(struct stringlit *str, bool forceutf8)
 	c5 = tok.c5;
 	do {
 		src = tok.lit;
-		/* p: no null terminator (Pascal style), c: null terminator (C style) */
+		/* whether the null terminator is part of the array: p: no (Pascal style), c: yes (C style) */
 		newterm = 0;
 		if (*src == 'p' || *src == 'c')
 			newterm = *src++;
@@ -874,7 +879,7 @@ stringconcat(struct stringlit *str, bool forceutf8)
 		kind = '8';
 		term = 'c';
 	}
-	/* in C5 files, strings are UTF-8 and have no null terminator by default */
+	/* in C5 files, strings are UTF-8 and Pascal style by default */
 	if (!kind)
 		kind = c5 ? '8' : 'n';
 	if (!term)
@@ -914,9 +919,10 @@ stringconcat(struct stringlit *str, bool forceutf8)
 			dst += encodechar(dst, chr, hexoct);
 		}
 	}
-	if (term == 'c')
-		dst += encodechar(dst, 0, false);
-	str->size = (dst - buf) / width;
+	/* the text is always followed by a null terminator, which a Pascal-style string does not count */
+	str->hidden = term != 'c';
+	encodechar(dst, 0, false);
+	str->size = (dst - buf) / width + !str->hidden;
 	return t;
 }
 
@@ -1028,7 +1034,7 @@ primaryexpr(struct scope *s)
 		e = mkexpr(EXPRSTRING, NULL, NULL);
 		t = stringconcat(&e->u.string, false);
 		e->type = mkarraytype(t, QUALNONE, e->u.string.size);
-		/* a string without a null terminator may be empty */
+		/* a Pascal-style string may be empty */
 		e->type->incomplete = false;
 		e->lvalue = true;
 		e = decay(e);
@@ -1414,6 +1420,14 @@ slicedata(struct expr *e)
 	return exprmember(e, e->type, e->type->u.structunion.members, 0, NULL);
 }
 
+/* where a pointer was required, say how to get one from a slice */
+static void
+slicenote(struct type *t)
+{
+	if (typeisslice(t))
+		note(&tok.loc, "%s", slicenotestr);
+}
+
 static struct expr *
 mkcommaexpr(struct expr *first, struct expr *last)
 {
@@ -1583,8 +1597,7 @@ The type of the argument a as it is matched against the parameter type
 pt to infer type arguments. An array is matched as an array, without
 the qualifiers of its elements, except against a pointer, where it is a
 pointer to its first element, and against a slice, where it is the
-slice that covers it. A slice is matched against a pointer as the
-pointer to its elements.
+slice that covers it.
 */
 static struct type *
 argtype(struct expr *a, struct type *pt)
@@ -1594,7 +1607,7 @@ argtype(struct expr *a, struct type *pt)
 
 	arr = exprunarray(a);
 	if (pt->kind == TYPEPOINTER)
-		return typeisslice(a->type) ? a->type->u.structunion.members->type : a->type;
+		return a->type;
 	if (!arr)
 		return a->type;
 	if (typeisslice(pt)) {
@@ -2075,8 +2088,12 @@ mkcall(struct scope *s, struct expr *r, struct callarg *args, size_t nargs, stru
 			p = params[argparam[i]];
 			a = args[i].expr;
 			at = argtype(a, p->type);
-			if (!genunify(g, bind, p->type, p->qual, at, QUALNONE) && notinferred(p->type, g, bind))
-				error(&args[i].loc, "cannot infer type arguments of '%s' from argument %zu: it has type '%s', which is inconsistent with parameter type '%s' and the earlier arguments", fd->name, i + 1, typespelling(at, QUALNONE), typespelling(p->type, p->qual));
+			if (!genunify(g, bind, p->type, p->qual, at, QUALNONE) && notinferred(p->type, g, bind)) {
+				softerror(&args[i].loc, "cannot infer type arguments of '%s' from argument %zu: it has type '%s', which is inconsistent with parameter type '%s' and the earlier arguments", fd->name, i + 1, typespelling(at, QUALNONE), typespelling(p->type, p->qual));
+				if (p->type->kind == TYPEPOINTER && typeisslice(at))
+					note(&args[i].loc, "%s", slicenotestr);
+				exit(1);
+			}
 		}
 		/* then from the type expected of the result, where that determines more */
 		if (expected) {
@@ -2413,10 +2430,11 @@ postfixexpr(struct scope *s, struct expr *r)
 			/* fallthrough */
 		case TARROW:
 			op = tok.kind;
-			if (op == TARROW)
-				r = slicedata(r);
-			if (r->type->kind != TYPEPOINTER)
-				error(&tok.loc, "'%s' operator must be applied to pointer to struct/union", tokenstr(op));
+			if (r->type->kind != TYPEPOINTER) {
+				softerror(&tok.loc, "'%s' operator must be applied to pointer to struct/union", tokenstr(op));
+				slicenote(r->type);
+				exit(1);
+			}
 			t = r->type->base;
 			if (t->kind != TYPESTRUCT && t->kind != TYPEUNION) {
 				if (errorguessed(&tok.loc)) {
@@ -2490,6 +2508,20 @@ unaryexpr(struct scope *s)
 		e = mkincdecexpr(op, l, false);
 		break;
 	case TBAND:
+		next();
+		e = castexpr(s);
+		/*
+		The address of a value that is not an object is the address
+		of a temporary that holds it, which lives until the end of
+		the enclosing block, like a compound literal.
+		*/
+		l = e->decayed ? e->base : e;
+		if (!l->lvalue && l->kind != EXPRBITFIELD && l->type->kind != TYPEFUNC && l->type->kind != TYPEVOID) {
+			if (s == &filescope)
+				error(&tok.loc, "'&' operand is not an lvalue or function designator, and a temporary cannot be made for it at file scope");
+			e = mktempobj(s, e);
+		}
+		return mkunaryexpr(op, e);
 	case TMUL:
 		next();
 		return mkunaryexpr(op, castexpr(s));
@@ -2670,11 +2702,10 @@ done:
 		if (!typeconstvariant(e->type, ct))
 			error(&tok.loc, "cast to '%s' must be from a const variant of it, but the operand has type '%s'", typespelling(ct, QUALNONE), typespelling(e->type, QUALNONE));
 	} else if (ct && ct != &typevoid && !(e->type->prop & PROPSCALAR)) {
-		/* a slice converts to the pointer to its elements */
-		if (ct->kind == TYPEPOINTER && typeisslice(e->type))
-			e = slicedata(e);
-		else
-			error(&tok.loc, "cast operand must have scalar type");
+		softerror(&tok.loc, "cast operand must have scalar type");
+		if (ct->kind == TYPEPOINTER)
+			slicenote(e->type);
+		exit(1);
 	}
 	*end = e;
 	return r;

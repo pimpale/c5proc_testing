@@ -1,2 +1,0 @@
-mono forall<type T> T zero;
-forall<type T> void f(void) { (void)&zero<T>; }

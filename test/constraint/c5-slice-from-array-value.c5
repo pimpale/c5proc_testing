@@ -1,1 +1,0 @@
-typeof(int[2]) mk(void); void f(void) { slice<const, int> s = mk(); }

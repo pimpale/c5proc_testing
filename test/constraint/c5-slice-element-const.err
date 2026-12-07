@@ -1,1 +1,0 @@
-error: slice element type cannot be const-qualified; constness is the first argument of 'slice'

@@ -1,0 +1,40 @@
+//@ implicit-no-given
+int f(int a, implicit long scale); int g(void) { return f(1); }
+//@ implicit-ambiguous
+int f(int a, implicit long scale); int g(void) { given long x = 1; given long y = 2; return f(1); }
+//@ implicit-positional
+int f(int a, implicit long scale); int g(void) { return f(1, 2); }
+//@ typedef
+given typedef int T;
+//@ const-variants-ambiguous
+forall<covariant constness C, covariant constness D> struct X { C int* a; D int* b; };
+forall<contravariant type T> struct Sink { int (*put)(const T* v); };
+forall<type T> int put(const T* v, implicit Sink<T> s);
+int pa(const X<const, mut>* v);
+int pb(const X<mut, const>* v);
+given const Sink<X<const, mut>> A = { pa };
+given const Sink<X<mut, const>> B = { pb };
+int f(X<mut, mut>* v) { return put(v); }
+//@ nonterminating
+struct A { int a; }; struct B { int b; };
+given A mka(const B *b); given B mkb(const A *a);
+int f(implicit const A *a); int g(void) { return f(); }
+//@ premise-chain
+forall<type T> exists<constness C, type E> struct Drop { C E* env; void (*drop)(T* val, C E* env); };
+forall<type T> struct Vec { T *pData; unsigned long len; };
+mono forall<type T> void vec_delete(Vec<T> *vec, implicit const Drop<T>* drop_vt) { }
+mono forall<type T> given Drop<Vec<T>> DERIVED_DROP_VEC(const Drop<T>* inner_vt) { return { .env = inner_vt, .drop = vec_delete<T> }; }
+forall<type T> void drop(T* val, implicit const Drop<T>* drop_vt);
+void f(Vec<slice<mut, unsigned char>> *v, Vec<Vec<int>> *w) { drop(w); }
+//@ premise-complexity
+forall<type T> struct Eq { int (*eq)(T *, T *); };
+mono forall<type T> struct Vec { T *p; };
+forall<type T> given Eq<T> shrink(const Eq<Vec<T>> *e);
+//@ named-missing
+int f(int a, int b); int g(void) { return f(.b = 1); }
+//@ named-duplicate
+int f(int a, int b); int g(void) { return f(1, 2, .a = 3); }
+//@ named-positional-after
+int f(int a, int b); int g(void) { return f(.a = 1, 2); }
+//@ named-unknown-parameter
+int f(int a); int g(void) { return f(.b = 1); }

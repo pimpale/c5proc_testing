@@ -1,0 +1,10 @@
+//@ inferred-derived-declarator
+error: declarator of 'p' with inferred type must be an identifier
+//@ inferred-void
+error: cannot infer type from expression with type 'void'
+//@ inferred-without-initializer
+error: declaration of 'x' with inferred type must have an initializer
+//@ auto-typedef
+error: invalid combination of storage class specifiers
+//@ auto-storage-without-inference
+error: 'auto' with another storage-class specifier requires an inferred type

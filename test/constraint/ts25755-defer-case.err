@@ -1,1 +1,0 @@
-error: 'case' label must not be in the scope of a defer statement in its switch

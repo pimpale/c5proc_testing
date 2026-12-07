@@ -1,0 +1,12 @@
+//@ assign-const
+error: assignment to const qualified object
+//@ assign-length
+error: value has type 'int[2]', but type 'int[3]' is expected (assignment to array type must be from compatible array type)
+//@ parameter-unknown-length
+error: parameter 'a' is an array of unknown length, which cannot be passed by value; use a pointer or a slice
+//@ string-too-long
+error: string literal is too long for array
+//@ vla
+error: variable length arrays are not allowed in C5 files
+//@ countof-pointer
+error: countof operator applied to a type that is not an array: 'int*'

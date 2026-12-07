@@ -1,0 +1,12 @@
+int puts(const char *);
+unsigned long strlen(const char *);
+slice<const, unsigned char> gs = "global";
+unsigned char arr[] = "arr";
+int main(void) {
+	slice<const, unsigned char> s = "hi";
+	puts((const char *)s.data);
+	puts((const char *)gs.data);
+	puts(pn"native");
+	puts((const char *)"");
+	return sizeof("abc") + sizeof(c"abc") + sizeof(arr) + sizeof("") + sizeof(L"wide") / sizeof(L'w') + strlen(pn"x" "y");
+}

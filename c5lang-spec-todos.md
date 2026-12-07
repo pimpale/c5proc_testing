@@ -59,8 +59,9 @@ and `sizeof` parentheses being required only in C-incompatible mode.
 - [ ] **Arrays — returning.** *Implemented:* a function returning an array can only be
   declared in a `.c5`/`.h5` file (for example with `typeof(int[3]) f(void)`), but can be
   called from either mode.
-- [ ] **Slices — where a pointer is required.** *Implemented:* assignment, arguments,
-  return, initialization, `[]`, `+`, `-`, unary `*`, `->`, and casts to a pointer type.
+- [ ] **Slices — no pointer decay.** *Implemented:* a slice is never converted to a
+  pointer, including by a cast; `.data` must be written. `s[i]` and `s[a ... b]` still
+  index the slice directly.
 - [ ] **Slices — from arrays.** *Implemented:* only an lvalue array of known length
   converts. A string literal is one, and its elements are not const, so
   `slice<mut, unsigned char> s = "text";` is accepted.
@@ -71,8 +72,16 @@ and `sizeof` parentheses being required only in C-incompatible mode.
   that adjacent literals must agree on both the terminator and encoding prefix where they
   specify them. *Implemented:* in a `.c5` file a string literal longer than the array it
   initializes is an error; in a `.c` file it is truncated as before.
+- [ ] **String Literals — the zero byte after a Pascal string.** Say that it belongs to
+  the literal's own storage only. *Implemented:* an array initialized from a Pascal string
+  (`unsigned char a[] = "abc";`) has exactly the string's length and no zero byte after it.
 - [ ] **`countof`.** *Implemented:* arrays only (not slices), as `_Countof` in every file
   and `countof` in `.c5` files, where it requires parentheses like `sizeof`.
+
+- [ ] **Auto-temporaries — details.** *Implemented:* any non-lvalue operand of `&` gets a
+  temporary, including struct and array values; each evaluation of the `&` initializes it
+  again. A `void` operand and a bit-field are still errors, and the result is not a
+  constant expression, so it cannot initialize a `static` local.
 
 ## Constness and variance
 

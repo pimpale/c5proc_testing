@@ -1,0 +1,31 @@
+//@ tag-redefinition-enum
+error: redefinition of tag 'e' with different content
+//@ tag-redefinition-struct
+error: redefinition of tag 's' with different content
+//@ tag-redefinition-untagged-member
+error: redefinition of tag 's' with different content
+//@ redeclared-object-type
+error: object 'x' redeclared with incompatible type 'long'
+note: the earlier declaration of 'x' has type 'int'
+//@ redeclared-parameter-type
+error: function 'f' redeclared with incompatible type
+note: the earlier declaration of 'f' ends here
+note: parameter 3 ('paths') has type 'const long*' here, but type 'const int*' in the earlier declaration
+//@ redeclared-return-type
+error: function 'f' redeclared with incompatible type
+note: the earlier declaration of 'f' ends here
+note: the return type is 'long' here, but 'int' in the earlier declaration
+//@ type-name-is-variable
+error: identifier 'y' refers to a variable, not a type
+//@ unknown-type-name-parameter
+error: unknown type name 'vec_t'
+//@ unknown-type-name-tag
+error: unknown type name 'P'; did you mean 'struct P'?
+//@ array-return-c-mode
+error: function declarator specifies array return type
+//@ initializer-struct-unbraced
+error: value has type 'int', but type 'struct {int a; int b;}' is expected (an initializer for a struct or union must be brace-enclosed or have a compatible type)
+//@ initializer-struct-wrong-type
+error: value has type 'slice<const, unsigned char>', but type 'S' is expected
+//@ temporary-file-scope
+error: '&' operand is not an lvalue or function designator, and a temporary cannot be made for it at file scope

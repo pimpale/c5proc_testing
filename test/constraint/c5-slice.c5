@@ -1,0 +1,39 @@
+//@ missing-constness
+slice<int> s;
+//@ element-const
+slice<mut, const int> s;
+//@ element-type
+int g(slice<mut, int> s); int f(void) { int a[2] = {1, 2}; slice<mut, long> s = a[...]; return 0; }
+//@ init-string
+slice<mut, int> s = "text";
+//@ from-array-value
+typeof(int[2]) mk(void); void f(void) { slice<const, int> s = mk(); }
+//@ from-const-array
+void f(void) { const int a[2] = {1, 2}; slice<mut, int> s = a; }
+//@ remove-const
+void f(slice<const, int> c) { slice<mut, int> m = c; }
+//@ of-slice-mut
+void f(slice<mut, slice<mut, int>> a) { slice<mut, slice<const, int>> b = a; }
+//@ to-pointer
+void g(const int *p); void f(slice<const, int> s) { g(s); }
+//@ infer-pointer
+forall<type T> T *first(T *p) { return p; }
+int *f(slice<mut, int> s) { return first(s); }
+//@ not-scalar
+int f(slice<const, int> s) { if (s) return 1; return 0; }
+//@ pointer-unbounded
+slice<mut, int> f(int *p) { return p[1 ...]; }
+//@ conditional-slice-array
+slice<const, unsigned char> s; void f(int c) { auto x = c ? s : "80"; }
+//@ conditional-slice-nested-arrays
+char *to_str(slice<const, unsigned char> s);
+struct U { slice<const, unsigned char> port; bool has_port; };
+char *f(U u, int http) {
+  return to_str(u.has_port ? u.port : http ? "80" : "443");
+}
+//@ initializer-type-mismatch
+slice<mut, unsigned char> g(void);
+struct V { unsigned char *p; unsigned long len; };
+void f(void) { V v = g(); }
+//@ string-pascal-pointer
+int puts(const char *); void f(void) { puts("hi"); }

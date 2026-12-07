@@ -1,1 +1,0 @@
-void f(slice<mut, slice<mut, int>> a) { slice<mut, slice<const, int>> b = a; }

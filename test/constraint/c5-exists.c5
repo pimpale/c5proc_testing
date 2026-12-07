@@ -1,0 +1,44 @@
+//@ member-access
+exists<type D> struct A { D *data; void (*use)(D *); };
+void f(const A a) { a.use(a.data); }
+//@ distinct-values
+exists<type D> struct A { D *data; void (*use)(D *); };
+void f(A a, A b) {
+	{auto ad, auto ause} = a;
+	{auto bd, auto buse} = b;
+	ause(bd);
+}
+//@ inconsistent-initializer
+exists<type D> struct A { D *data; void (*use)(D *); };
+struct X { int x; }; struct Y { int y; };
+void usex(struct X *); void usey(struct Y *);
+struct X gx; struct Y gy;
+struct A f(void) { return (struct A){ &gx, usey }; }
+//@ erased-by-value
+exists<type S> struct B { S state; };
+//@ mono
+mono exists<type S> struct B { int tag; alignas(8) S state; };
+//@ on-function
+exists<type D> int f(D *p);
+//@ size-parameter
+exists<size N> struct Z { int x; };
+//@ constness-write
+exists<constness C> struct S { C int* p; void (*w)(C int*); };
+void wr(int*); void rd(const int*); extern const int ci; extern int mi;
+void f(S* a) { {auto p, auto w} = *a; *p = 1; }
+//@ constness-remove
+exists<constness C> struct S { C int* p; void (*w)(C int*); };
+void wr(int*); void rd(const int*); extern const int ci; extern int mi;
+void f(S* a) { {auto p, auto w} = *a; const int* q = p; int* bad = p; }
+//@ constness-distinct-values
+exists<constness C> struct S { C int* p; void (*w)(C int*); };
+void wr(int*); void rd(const int*); extern const int ci; extern int mi;
+void f(S* a, S* b) { {auto p, auto w} = *a; {auto p2, auto w2} = *b; w(p); w(p2); }
+//@ constness-function-needs-mut
+exists<constness C> struct S { C int* p; void (*w)(C int*); };
+void wr(int*); void rd(const int*); extern const int ci; extern int mi;
+S s = { &ci, wr };
+//@ constness-init-order
+exists<constness C> struct S { C int* p; void (*w)(C int*); };
+void wr(int*); void rd(const int*); extern const int ci; extern int mi;
+S s = { .w = wr, .p = &ci };

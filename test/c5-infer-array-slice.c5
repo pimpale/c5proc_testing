@@ -10,7 +10,7 @@ int main(void) {
 	const int cs[2] = {8, 9};
 	slice<mut, int> s = xs[1 ...];
 	int *a = first(xs);
-	int *b = first(s);
+	int *b = first(s.data);
 	const int *c = at(cs, 1);
 	*at(xs, 0) = 10;
 	const int *d = pfirst(cs);

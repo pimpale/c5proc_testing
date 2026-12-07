@@ -1,1 +1,0 @@
-error: value has type 'unsigned char[4]', but type 'slice<mut, int>' is expected (assignment to struct type must be from compatible type)

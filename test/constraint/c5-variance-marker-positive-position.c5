@@ -1,1 +1,0 @@
-forall<contravariant type T> struct Src { T (*make)(void); };

@@ -1,3 +1,0 @@
-error: static assertion failed: type too large
-note: in instantiation of 'bytes<big>'
-note: in instantiation of 'wrap<big>'

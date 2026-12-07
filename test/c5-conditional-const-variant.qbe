@@ -1,0 +1,122 @@
+type :slice.1 = { l, l, }
+export
+function l $f(w %.1) {
+@start.1
+	%.2 =l alloc4 4
+	storew %.1, %.2
+	%.3 =l alloc8 16
+	%.10 =l alloc8 16
+	%.23 =l alloc8 16
+@body.2
+	%.4 =w loadw %.2
+	jnz %.4, @cond_true.3, @cond_false.4
+@cond_true.3
+	jmp @cond_join.5
+@cond_false.4
+@cond_join.5
+	%.5 =l phi @cond_true.3 extern $cs, @cond_false.4 extern $ms
+	%.6 =l loadl %.5
+	storel %.6, %.3
+	%.7 =l add %.5, 8
+	%.8 =l add %.3, 8
+	%.9 =l loadl %.7
+	storel %.9, %.8
+	%.11 =w loadw %.2
+	jnz %.11, @cond_true.6, @cond_false.7
+@cond_true.6
+	jmp @cond_join.8
+@cond_false.7
+@cond_join.8
+	%.12 =l phi @cond_true.6 extern $ms, @cond_false.7 extern $cs
+	%.13 =l loadl %.12
+	storel %.13, %.10
+	%.14 =l add %.12, 8
+	%.15 =l add %.10, 8
+	%.16 =l loadl %.14
+	storel %.16, %.15
+	%.17 =l add %.3, 8
+	%.18 =l loadl %.17
+	%.19 =l add %.10, 8
+	%.20 =l loadl %.19
+	%.21 =l add %.18, %.20
+	%.22 =w loadw %.2
+	jnz %.22, @cond_true.9, @cond_false.10
+@cond_true.9
+	%.24 =l add extern $ms, 0
+	%.25 =l loadl %.24
+	%.26 =l mul 1, 1
+	%.27 =l add %.25, %.26
+	storel %.27, %.23
+	%.28 =l add %.23, 8
+	%.29 =l extsw 2
+	%.30 =l add %.29, 1
+	%.31 =l sub %.30, 1
+	storel %.31, %.28
+	jmp @cond_join.11
+@cond_false.10
+@cond_join.11
+	%.32 =l phi @cond_true.9 %.23, @cond_false.10 extern $cs
+	%.33 =l add %.32, 8
+	%.34 =l loadl %.33
+	%.35 =l add %.21, %.34
+	%.36 =w loadw %.2
+	jnz %.36, @cond_true.12, @cond_false.13
+@cond_true.12
+	jmp @cond_join.14
+@cond_false.13
+@cond_join.14
+	%.37 =l phi @cond_true.12 extern $ms, @cond_false.13 extern $cs
+	%.38 =w call extern $use(:slice.1 %.37)
+	%.39 =l extsw %.38
+	%.40 =l add %.35, %.39
+	ret %.40
+}
+export
+function l $g(w %.1) {
+@start.15
+	%.2 =l alloc4 4
+	storew %.1, %.2
+	%.3 =l alloc8 8
+	%.7 =l alloc8 8
+	%.8 =l alloc8 8
+@body.16
+	%.4 =w loadw %.2
+	jnz %.4, @cond_true.17, @cond_false.18
+@cond_true.17
+	jmp @cond_join.19
+@cond_false.18
+@cond_join.19
+	%.5 =l phi @cond_true.17 extern $fm, @cond_false.18 extern $fc
+	%.6 =l loadl %.5
+	storel %.6, %.3
+	storel extern $fc, %.7
+	%.9 =w loadw %.2
+	jnz %.9, @cond_true.20, @cond_false.21
+@cond_true.20
+	jmp @cond_join.22
+@cond_false.21
+	%.10 =l loadl %.7
+@cond_join.22
+	%.11 =l phi @cond_true.20 extern $fm, @cond_false.21 %.10
+	storel %.11, %.8
+	%.12 =l add extern $fm, 0
+	%.13 =l loadl %.12
+	%.14 =l add %.3, 0
+	%.15 =l loadl %.14
+	%.16 =w ceql %.13, %.15
+	jnz %.16, @cond_true.23, @cond_false.24
+@cond_true.23
+	%.17 =l loadl %.8
+	%.18 =l add %.17, 0
+	%.19 =l loadl %.18
+	jmp @cond_join.25
+@cond_false.24
+	%.20 =l extsw 0
+@cond_join.25
+	%.21 =l phi @cond_true.23 %.19, @cond_false.24 %.20
+	ret %.21
+}
+export data $cs = align 8 { z 16 }
+export data $ms = align 8 { z 16 }
+export data $fm = align 8 { z 8 }
+export data $fc = align 8 { z 8 }

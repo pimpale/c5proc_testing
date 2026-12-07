@@ -89,4 +89,7 @@ function w $main() {
 	%.13 =w call extern $printf(l $.Lstring.5, ..., w %.10, w %.11, w %.12)
 	ret 0
 }
+export data $ok1 = align 8 { l $mi, l $wr, }
+export data $ok2 = align 8 { l $ci, l $rd, }
+export data $ok3 = align 8 { l $mi, l $rd, }
 export data $counter = align 4 { z 4 }

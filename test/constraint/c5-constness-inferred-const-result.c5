@@ -1,2 +1,0 @@
-forall<constness C> C char *find(C char *s, int c);
-char *g(const char *cs) { char *p = find(cs, 1); return p; }

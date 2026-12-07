@@ -1,0 +1,12 @@
+//@ scalar
+void f(int p) { {auto a} = p; }
+//@ too-many
+struct P { int x, y; }; void f(P p) { {auto a, auto b, auto c} = p; }
+//@ type
+struct P { int x, y; }; void f(P p) { {long a, auto b} = p; }
+//@ binding-is-variable
+struct P { int x; int y; }; P get(void); void f(int x) { {x, int y} = get(); }
+//@ switch-pattern-integer
+int f(int p) { switch (p) { case {1}: return 1; } return 0; }
+//@ switch-pattern-no-block
+struct P { int x, y; }; int f(P p) { switch (p) { case {1, auto y}: return y; } return 0; }

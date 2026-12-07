@@ -44,9 +44,9 @@ data $.Lstring.7 = align 1 { b "%lu %lu %lu %lu %lu\012\000", }
 type :array.6 = { w 2 }
 data $.Lstring.8 = align 1 { b "%lu %lu %d\012\000", }
 type :array.7 = { b 3 }
-data $.Lstring.9 = align 1 { b "hey", }
+data $.Lstring.9 = align 1 { b "hey", z 1, }
 type :slice.8 = { l, l, }
-data $.Lstring.10 = align 1 { b "hello", }
+data $.Lstring.10 = align 1 { b "hello", z 1, }
 export
 function w $main() {
 @start.9

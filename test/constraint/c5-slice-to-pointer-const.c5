@@ -1,1 +1,0 @@
-void g(int *p); void f(slice<const, int> s) { g(s); }

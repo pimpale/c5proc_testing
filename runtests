@@ -12,13 +12,34 @@ numfail=0
 fail=
 got=$(mktemp)
 tmp=$(mktemp)
-trap 'rm "$got"' EXIT
+cases=$(mktemp -d)
+trap 'rm -r "$got" "$tmp" "$cases"' EXIT
 
 checkfail() {
 	got=$1
 	shift
 	"$@" >"$tmp" 2>&1 && return 1
 	cut -d ' ' -f 2- "$tmp" >"$got"
+}
+
+# A test of errors may hold several cases, each starting with a line
+# '//@ name'. Each case is compiled on its own and must fail; the
+# expected output is the '//@' line of each case followed by its errors.
+checkcases() {
+	got=$1
+	test=$2
+	shift 2
+	rm -f "$cases"/*
+	awk -v dir="$cases" -v ext="${test##*.}" '
+		/^\/\/@ / { if (out) close(out); out = sprintf("%s/%03d.%s", dir, ++n, ext) }
+		out { print >out }
+	' "$test"
+	: >"$got"
+	for case in "$cases"/* ; do
+		head -n 1 "$case" >>"$got"
+		"$@" "$case" >"$tmp" 2>&1 && return 1
+		cut -d ' ' -f 2- "$tmp" >>"$got"
+	done
 }
 
 for test ; do
@@ -41,7 +62,11 @@ for test ; do
 		set -- $CCQBE -t $arch -E -o "$got" "$test"
 	elif [ -f "$name.err" ] ; then
 		want=$name.err
-		set -- checkfail "$got" $CCQBE $werror -t $arch -o /dev/null "$test"
+		if grep -q '^//@ ' "$test" ; then
+			set -- checkcases "$got" "$test" $CCQBE $werror -t $arch -o /dev/null
+		else
+			set -- checkfail "$got" $CCQBE $werror -t $arch -o /dev/null "$test"
+		fi
 	else
 		echo "invalid test '$test'" >&2
 		continue

@@ -1,3 +1,0 @@
-slice<mut, unsigned char> g(void);
-struct V { unsigned char *p; unsigned long len; };
-void f(void) { V v = g(); }

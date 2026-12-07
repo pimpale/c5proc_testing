@@ -1,2 +1,0 @@
-error: argument 1 of call to 'f' has type 'V<const>', but parameter 'v' has type 'V<mut>' (the types are const variants, but do not convert)
-note: 'V<const>' does not convert to 'V<mut>': parameter 'C' of 'V' is not marked 'covariant' or 'contravariant', and its arguments differ

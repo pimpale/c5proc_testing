@@ -1,1 +1,0 @@
-error: ambiguous givens of type 'long' for implicit parameter 'scale' of 'f': 'y' and 'x'
